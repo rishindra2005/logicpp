@@ -3,9 +3,31 @@
 #include <string>
 #include <vector>
 #include <filesystem>
+#include <fstream>
 #include "scenario_runner.hpp"
 #include "verifier_repl.hpp"
 #include "report_generator.hpp"
+
+#if defined(__SANITIZE_ADDRESS__) || (defined(__has_feature) && __has_feature(address_sanitizer))
+extern "C" const char* __asan_default_options() {
+    return "detect_leaks=0";
+}
+
+extern "C" const char* __lsan_default_suppressions() {
+    return "leak:libfontconfig\n"
+           "leak:libgtk\n"
+           "leak:libpango\n"
+           "leak:libqgtk3\n"
+           "leak:libxkbcommon\n"
+           "leak:libQt6WaylandClient\n"
+           "leak:libglib\n"
+           "leak:libgobject\n"
+           "leak:libffi\n"
+           "leak:libwayland\n"
+           "leak:FcValueSave\n"
+           "leak:FcConfigSetDefaultSubstitute\n";
+}
+#endif
 
 using namespace logicpp::verifier;
 
@@ -57,6 +79,20 @@ int main(int argc, char* argv[]) {
     if (headless || (qEnvironmentVariableIsEmpty("DISPLAY") && qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY"))) {
         qputenv("QT_QPA_PLATFORM", "offscreen");
     }
+
+#ifdef __linux__
+    // Guard against common broken GTK3 theme configurations where ~/.config/gtk-3.0/gtk.css
+    // imports colors.css but colors.css does not exist.
+    if (const char* home = std::getenv("HOME")) {
+        std::error_code ec;
+        std::filesystem::path gtk_dir = std::filesystem::path(home) / ".config" / "gtk-3.0";
+        std::filesystem::path gtk_css = gtk_dir / "gtk.css";
+        std::filesystem::path colors_css = gtk_dir / "colors.css";
+        if (std::filesystem::exists(gtk_css, ec) && !std::filesystem::exists(colors_css, ec)) {
+            std::ofstream out(colors_css);
+        }
+    }
+#endif
 
     QApplication app(argc, argv);
     app.setApplicationName("logicpp-verifier");

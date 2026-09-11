@@ -17,7 +17,8 @@ TabbedCanvas::TabbedCanvas(std::shared_ptr<core::SimulationEngine> engine, QWidg
 }
 
 TabbedCanvas::~TabbedCanvas() {
-    disconnect();
+    disconnect(this, &QTabWidget::currentChanged, this, &TabbedCanvas::onCurrentChanged);
+    disconnect(this, &QTabWidget::tabCloseRequested, this, &TabbedCanvas::onTabCloseRequested);
     for (auto* scene : scenes_) {
         if (scene) {
             scene->disconnect(this);

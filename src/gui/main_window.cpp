@@ -49,10 +49,7 @@ MainWindow::MainWindow(QWidget* parent)
 }
 
 MainWindow::~MainWindow() {
-    // 1. Immediately disconnect all signals emitted by this MainWindow
-    disconnect();
-
-    // 2. Safely stop the simulation controller and disconnect its signals.
+    // 1. Safely stop the simulation controller and disconnect its signals.
     if (controller_) {
         controller_->disconnect(this);
         controller_->stop();
