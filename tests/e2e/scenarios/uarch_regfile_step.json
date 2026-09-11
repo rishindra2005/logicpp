@@ -1,0 +1,41 @@
+{
+  "scenario_name": "Microarchitecture_RegisterFile_Step_Verification",
+  "description": "Verifies Register File dual-read and single-write behavior across clock ticks",
+  "canvas": {
+    "width": 1280,
+    "height": 720
+  },
+  "steps": [
+    {
+      "step": 1,
+      "action": "load_circuit",
+      "file": "tests/e2e/circuits/uarch_alu_regfile.json",
+      "description": "Load uarch circuit"
+    },
+    {
+      "step": 2,
+      "action": "poke",
+      "target_component": "RD_ADDR",
+      "target_state": "0x01",
+      "description": "Select register R1 for write"
+    },
+    {
+      "step": 3,
+      "action": "poke",
+      "target_component": "REG_WE",
+      "target_state": "1",
+      "description": "Assert write enable"
+    },
+    {
+      "step": 4,
+      "action": "step_sim",
+      "ticks": 2,
+      "description": "Step clock to commit write"
+    },
+    {
+      "step": 5,
+      "action": "capture_screenshot",
+      "screenshot": "artifacts/screenshots/uarch_01_regfile_written.png"
+    }
+  ]
+}

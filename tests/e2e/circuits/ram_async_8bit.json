@@ -1,0 +1,174 @@
+{
+  "schema_version": "1.0",
+  "circuit_name": "ram_async_8bit",
+  "properties": {
+    "default_bus_width": 8
+  },
+  "components": [
+    {
+      "id": 1,
+      "type": "InputPin",
+      "name": "ADDR",
+      "position": {
+        "x": 40,
+        "y": 60
+      },
+      "properties": {
+        "width": 8,
+        "default_value": "0x04"
+      }
+    },
+    {
+      "id": 2,
+      "type": "InputPin",
+      "name": "DIN",
+      "position": {
+        "x": 40,
+        "y": 120
+      },
+      "properties": {
+        "width": 8,
+        "default_value": "0xAB"
+      }
+    },
+    {
+      "id": 3,
+      "type": "InputPin",
+      "name": "WE",
+      "position": {
+        "x": 40,
+        "y": 180
+      },
+      "properties": {
+        "width": 1,
+        "default_value": 0
+      }
+    },
+    {
+      "id": 4,
+      "type": "InputPin",
+      "name": "OE",
+      "position": {
+        "x": 40,
+        "y": 240
+      },
+      "properties": {
+        "width": 1,
+        "default_value": 1
+      }
+    },
+    {
+      "id": 5,
+      "type": "RAM",
+      "name": "RAM0",
+      "position": {
+        "x": 160,
+        "y": 120
+      },
+      "properties": {
+        "address_width": 8,
+        "data_width": 8,
+        "mode": "asynchronous"
+      }
+    },
+    {
+      "id": 6,
+      "type": "OutputPin",
+      "name": "DOUT",
+      "position": {
+        "x": 280,
+        "y": 120
+      },
+      "properties": {
+        "width": 8
+      }
+    }
+  ],
+  "wires": [
+    {
+      "net_id": 1,
+      "net_name": "addr_net",
+      "bit_width": 8,
+      "segments": [],
+      "junctions": [],
+      "connected_pins": [
+        {
+          "component_id": 1,
+          "pin_index": 0
+        },
+        {
+          "component_id": 5,
+          "pin_index": 0
+        }
+      ]
+    },
+    {
+      "net_id": 2,
+      "net_name": "din_net",
+      "bit_width": 8,
+      "segments": [],
+      "junctions": [],
+      "connected_pins": [
+        {
+          "component_id": 2,
+          "pin_index": 0
+        },
+        {
+          "component_id": 5,
+          "pin_index": 1
+        }
+      ]
+    },
+    {
+      "net_id": 3,
+      "net_name": "we_net",
+      "bit_width": 1,
+      "segments": [],
+      "junctions": [],
+      "connected_pins": [
+        {
+          "component_id": 3,
+          "pin_index": 0
+        },
+        {
+          "component_id": 5,
+          "pin_index": 2
+        }
+      ]
+    },
+    {
+      "net_id": 4,
+      "net_name": "oe_net",
+      "bit_width": 1,
+      "segments": [],
+      "junctions": [],
+      "connected_pins": [
+        {
+          "component_id": 4,
+          "pin_index": 0
+        },
+        {
+          "component_id": 5,
+          "pin_index": 3
+        }
+      ]
+    },
+    {
+      "net_id": 5,
+      "net_name": "dout_net",
+      "bit_width": 8,
+      "segments": [],
+      "junctions": [],
+      "connected_pins": [
+        {
+          "component_id": 5,
+          "pin_index": 4
+        },
+        {
+          "component_id": 6,
+          "pin_index": 0
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "scenario_name": "Half_Adder_Interactive_Verification",
+  "description": "Verifies AND/XOR gate propagation, CAD wiring, and switch poking with live wire color coding",
+  "canvas": {
+    "width": 1280,
+    "height": 720
+  },
+  "steps": [
+    {
+      "step": 1,
+      "action": "load_circuit",
+      "file": "tests/e2e/circuits/gates_and_or_xor.json",
+      "screenshot": "artifacts/screenshots/01_half_adder_loaded.png",
+      "description": "Circuit loaded with inputs A=0, B=0"
+    },
+    {
+      "step": 2,
+      "action": "assert_wire_color",
+      "net": "net_out_xor",
+      "expected_state": "0",
+      "expected_hex": "#006400"
+    },
+    {
+      "step": 3,
+      "action": "poke",
+      "target_component": "IN_A",
+      "target_state": "1",
+      "screenshot": "artifacts/screenshots/02_in_a_poked_high.png",
+      "description": "Input A switched High (1). XOR output wire illuminates Bright Green"
+    },
+    {
+      "step": 4,
+      "action": "step_sim",
+      "ticks": 1,
+      "asserts": [
+        { "pin": "OUT_XOR", "expected": 1 },
+        { "pin": "OUT_AND", "expected": 0 },
+        { "pin": "OUT_OR", "expected": 1 }
+      ]
+    },
+    {
+      "step": 5,
+      "action": "poke",
+      "target_component": "IN_B",
+      "target_state": "1",
+      "screenshot": "artifacts/screenshots/03_both_poked_high.png",
+      "description": "Both inputs High (1). XOR drops to 0, AND activates to 1"
+    },
+    {
+      "step": 6,
+      "action": "step_sim",
+      "ticks": 1,
+      "asserts": [
+        { "pin": "OUT_XOR", "expected": 0 },
+        { "pin": "OUT_AND", "expected": 1 },
+        { "pin": "OUT_OR", "expected": 1 }
+      ],
+      "screenshot": "artifacts/screenshots/04_final_carry_high.png"
+    }
+  ]
+}

@@ -1,0 +1,158 @@
+{
+  "schema_version": "1.0",
+  "circuit_name": "ring_oscillator_3inv",
+  "properties": {
+    "default_bus_width": 1
+  },
+  "components": [
+    {
+      "id": 1,
+      "type": "NotGate",
+      "name": "INV1",
+      "position": {
+        "x": 100,
+        "y": 100
+      },
+      "properties": {}
+    },
+    {
+      "id": 2,
+      "type": "NotGate",
+      "name": "INV2",
+      "position": {
+        "x": 180,
+        "y": 100
+      },
+      "properties": {}
+    },
+    {
+      "id": 3,
+      "type": "NotGate",
+      "name": "INV3",
+      "position": {
+        "x": 260,
+        "y": 100
+      },
+      "properties": {}
+    },
+    {
+      "id": 4,
+      "type": "OutputPin",
+      "name": "OSC_OUT",
+      "position": {
+        "x": 340,
+        "y": 100
+      },
+      "properties": {
+        "width": 1
+      }
+    }
+  ],
+  "wires": [
+    {
+      "net_id": 1,
+      "net_name": "loop_feedback",
+      "bit_width": 1,
+      "segments": [
+        {
+          "x1": 300,
+          "y1": 100,
+          "x2": 320,
+          "y2": 100
+        },
+        {
+          "x1": 320,
+          "y1": 100,
+          "x2": 320,
+          "y2": 40
+        },
+        {
+          "x1": 320,
+          "y1": 40,
+          "x2": 60,
+          "y2": 40
+        },
+        {
+          "x1": 60,
+          "y1": 40,
+          "x2": 60,
+          "y2": 100
+        },
+        {
+          "x1": 60,
+          "y1": 100,
+          "x2": 80,
+          "y2": 100
+        }
+      ],
+      "junctions": [
+        {
+          "x": 320,
+          "y": 100
+        }
+      ],
+      "connected_pins": [
+        {
+          "component_id": 3,
+          "pin_index": 1
+        },
+        {
+          "component_id": 1,
+          "pin_index": 0
+        },
+        {
+          "component_id": 4,
+          "pin_index": 0
+        }
+      ]
+    },
+    {
+      "net_id": 2,
+      "net_name": "n1_to_n2",
+      "bit_width": 1,
+      "segments": [
+        {
+          "x1": 140,
+          "y1": 100,
+          "x2": 160,
+          "y2": 100
+        }
+      ],
+      "junctions": [],
+      "connected_pins": [
+        {
+          "component_id": 1,
+          "pin_index": 1
+        },
+        {
+          "component_id": 2,
+          "pin_index": 0
+        }
+      ]
+    },
+    {
+      "net_id": 3,
+      "net_name": "n2_to_n3",
+      "bit_width": 1,
+      "segments": [
+        {
+          "x1": 220,
+          "y1": 100,
+          "x2": 240,
+          "y2": 100
+        }
+      ],
+      "junctions": [],
+      "connected_pins": [
+        {
+          "component_id": 2,
+          "pin_index": 1
+        },
+        {
+          "component_id": 3,
+          "pin_index": 0
+        }
+      ]
+    }
+  ]
+}

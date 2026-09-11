@@ -1,0 +1,9 @@
+# Comment at start of Intel HEX
+
+// C++ style comment line
+:020000040000FA
+:04000000efbeadde04
+:0400040078563412e8
+   
+:00000001FF
+# Trailing data after EOF

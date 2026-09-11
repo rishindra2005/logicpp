@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0",
+  "circuit_name": "seven_seg_demic",
+  "properties": {
+    "default_bus_width": 1
+  },
+  "components": [
+    { "id": 1, "type": "InputPin", "name": "IN_VAL", "position": {"x": 120, "y": 190}, "properties": {"width": 4, "default_value": 7} },
+    { "id": 2, "type": "InputPin", "name": "IN_DP", "position": {"x": 120, "y": 210}, "properties": {"width": 1, "default_value": 1} },
+    { "id": 3, "type": "HexDigitDisplay", "name": "DISP", "position": {"x": 320, "y": 200}, "properties": {} }
+  ],
+  "wires": [
+    {
+      "net_id": 1,
+      "net_name": "net_val",
+      "bit_width": 4,
+      "segments": [{"x1": 140, "y1": 190, "x2": 300, "y2": 190}],
+      "junctions": [],
+      "connected_pins": [
+        {"component_id": 1, "pin_index": 0},
+        {"component_id": 3, "pin_index": 0}
+      ]
+    },
+    {
+      "net_id": 2,
+      "net_name": "net_dp",
+      "bit_width": 1,
+      "segments": [{"x1": 140, "y1": 210, "x2": 300, "y2": 210}],
+      "junctions": [],
+      "connected_pins": [
+        {"component_id": 2, "pin_index": 0},
+        {"component_id": 3, "pin_index": 1}
+      ]
+    }
+  ]
+}

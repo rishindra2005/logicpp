@@ -1,0 +1,48 @@
+{
+  "scenario_name": "CAD_Orthogonal_Wiring_Verification",
+  "description": "Verifies segment-by-segment 90-degree orthogonal CAD wire routing and automatic solder junction dots",
+  "canvas": {
+    "width": 1280,
+    "height": 720
+  },
+  "steps": [
+    {
+      "step": 1,
+      "action": "load_circuit",
+      "file": "tests/e2e/circuits/gates_and_or_xor.json",
+      "description": "Load gates circuit"
+    },
+    {
+      "step": 2,
+      "action": "set_tool",
+      "tool": "WIRE_TOOL",
+      "description": "Activate manual CAD Wire tool"
+    },
+    {
+      "step": 3,
+      "action": "mouse_drag",
+      "from": {"x": 200, "y": 60},
+      "to": {"x": 240, "y": 60},
+      "description": "Draw horizontal wire segment"
+    },
+    {
+      "step": 4,
+      "action": "mouse_drag",
+      "from": {"x": 240, "y": 60},
+      "to": {"x": 240, "y": 140},
+      "description": "Draw 90-degree orthogonal vertical drop"
+    },
+    {
+      "step": 5,
+      "action": "assert_solder_dot",
+      "position": {"x": 240, "y": 60},
+      "expected_present": true,
+      "description": "Verify solder dot appears at degree >= 3 junction"
+    },
+    {
+      "step": 6,
+      "action": "capture_screenshot",
+      "screenshot": "artifacts/screenshots/cad_01_orthogonal_wiring_solder_dot.png"
+    }
+  ]
+}

@@ -1,0 +1,154 @@
+{
+  "schema_version": "1.0",
+  "circuit_name": "uart_loopback",
+  "properties": {
+    "default_bus_width": 8
+  },
+  "components": [
+    {
+      "id": 1,
+      "type": "Clock",
+      "name": "BAUD_CLK",
+      "position": {
+        "x": 40,
+        "y": 40
+      },
+      "properties": {
+        "frequency_hz": 115200
+      }
+    },
+    {
+      "id": 2,
+      "type": "InputPin",
+      "name": "TX_DATA",
+      "position": {
+        "x": 40,
+        "y": 90
+      },
+      "properties": {
+        "width": 8,
+        "default_value": "0x55"
+      }
+    },
+    {
+      "id": 3,
+      "type": "InputPin",
+      "name": "TX_START",
+      "position": {
+        "x": 40,
+        "y": 140
+      },
+      "properties": {
+        "width": 1,
+        "default_value": 1
+      }
+    },
+    {
+      "id": 4,
+      "type": "ShiftRegister",
+      "name": "UART_TX",
+      "position": {
+        "x": 180,
+        "y": 90
+      },
+      "properties": {
+        "width": 10,
+        "direction": "right"
+      }
+    },
+    {
+      "id": 5,
+      "type": "ShiftRegister",
+      "name": "UART_RX",
+      "position": {
+        "x": 340,
+        "y": 90
+      },
+      "properties": {
+        "width": 10,
+        "direction": "right"
+      }
+    },
+    {
+      "id": 6,
+      "type": "OutputPin",
+      "name": "RX_DATA",
+      "position": {
+        "x": 480,
+        "y": 90
+      },
+      "properties": {
+        "width": 8
+      }
+    },
+    {
+      "id": 7,
+      "type": "OutputPin",
+      "name": "RX_READY",
+      "position": {
+        "x": 480,
+        "y": 140
+      },
+      "properties": {
+        "width": 1
+      }
+    }
+  ],
+  "wires": [
+    {
+      "net_id": 1,
+      "net_name": "baud_net",
+      "bit_width": 1,
+      "segments": [],
+      "junctions": [],
+      "connected_pins": [
+        {
+          "component_id": 1,
+          "pin_index": 0
+        },
+        {
+          "component_id": 4,
+          "pin_index": 0
+        },
+        {
+          "component_id": 5,
+          "pin_index": 0
+        }
+      ]
+    },
+    {
+      "net_id": 2,
+      "net_name": "tx_line",
+      "bit_width": 1,
+      "segments": [],
+      "junctions": [],
+      "connected_pins": [
+        {
+          "component_id": 4,
+          "pin_index": 2
+        },
+        {
+          "component_id": 5,
+          "pin_index": 1
+        }
+      ]
+    },
+    {
+      "net_id": 3,
+      "net_name": "rx_out",
+      "bit_width": 8,
+      "segments": [],
+      "junctions": [],
+      "connected_pins": [
+        {
+          "component_id": 5,
+          "pin_index": 2
+        },
+        {
+          "component_id": 6,
+          "pin_index": 0
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,112 @@
+{
+  "schema_version": "1.0",
+  "circuit_name": "shift_register_16bit",
+  "properties": {
+    "default_bus_width": 16
+  },
+  "components": [
+    {
+      "id": 1,
+      "type": "Clock",
+      "name": "CLK",
+      "position": {
+        "x": 40,
+        "y": 60
+      },
+      "properties": {
+        "frequency_hz": 1000
+      }
+    },
+    {
+      "id": 2,
+      "type": "InputPin",
+      "name": "SERIAL_IN",
+      "position": {
+        "x": 40,
+        "y": 120
+      },
+      "properties": {
+        "width": 1,
+        "default_value": 1
+      }
+    },
+    {
+      "id": 3,
+      "type": "ShiftRegister",
+      "name": "SR0",
+      "position": {
+        "x": 160,
+        "y": 90
+      },
+      "properties": {
+        "width": 16,
+        "direction": "left"
+      }
+    },
+    {
+      "id": 4,
+      "type": "OutputPin",
+      "name": "PARALLEL_OUT",
+      "position": {
+        "x": 280,
+        "y": 90
+      },
+      "properties": {
+        "width": 16
+      }
+    }
+  ],
+  "wires": [
+    {
+      "net_id": 1,
+      "net_name": "clk_net",
+      "bit_width": 1,
+      "segments": [],
+      "junctions": [],
+      "connected_pins": [
+        {
+          "component_id": 1,
+          "pin_index": 0
+        },
+        {
+          "component_id": 3,
+          "pin_index": 0
+        }
+      ]
+    },
+    {
+      "net_id": 2,
+      "net_name": "sin_net",
+      "bit_width": 1,
+      "segments": [],
+      "junctions": [],
+      "connected_pins": [
+        {
+          "component_id": 2,
+          "pin_index": 0
+        },
+        {
+          "component_id": 3,
+          "pin_index": 1
+        }
+      ]
+    },
+    {
+      "net_id": 3,
+      "net_name": "pout_net",
+      "bit_width": 16,
+      "segments": [],
+      "junctions": [],
+      "connected_pins": [
+        {
+          "component_id": 3,
+          "pin_index": 2
+        },
+        {
+          "component_id": 4,
+          "pin_index": 0
+        }
+      ]
+    }
+  ]
+}

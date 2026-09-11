@@ -1,0 +1,65 @@
+{
+  "scenario_name": "Seven_Segment_LED_Demic_Verification",
+  "description": "Verifies 7-Segment LED display with decimal point (demic) for values 7, 4, and 6 in GUI mode",
+  "canvas": {
+    "width": 500,
+    "height": 400
+  },
+  "steps": [
+    {
+      "step": 1,
+      "action": "load_circuit",
+      "file": "tests/e2e/circuits/seven_seg_demic.json",
+      "description": "Loaded 7-Segment LED circuit with demic"
+    },
+    {
+      "step": 2,
+      "action": "poke",
+      "target_component": "IN_VAL",
+      "target_state": "7",
+      "description": "Set input value to 7"
+    },
+    {
+      "step": 3,
+      "action": "poke",
+      "target_component": "IN_DP",
+      "target_state": "1",
+      "description": "Activate decimal point (demic = 1)"
+    },
+    {
+      "step": 4,
+      "action": "step_sim",
+      "ticks": 1,
+      "screenshot": "artifacts/screenshots/seven_seg_01_numeral_7_demic.png",
+      "description": "Stepped simulation: 7-segment display shows numeral 7 with active decimal point"
+    },
+    {
+      "step": 5,
+      "action": "poke",
+      "target_component": "IN_VAL",
+      "target_state": "4",
+      "description": "Set input value to 4 (demic remains 1)"
+    },
+    {
+      "step": 6,
+      "action": "step_sim",
+      "ticks": 1,
+      "screenshot": "artifacts/screenshots/seven_seg_02_numeral_4_demic.png",
+      "description": "Stepped simulation: 7-segment display shows numeral 4 with active decimal point"
+    },
+    {
+      "step": 7,
+      "action": "poke",
+      "target_component": "IN_VAL",
+      "target_state": "6",
+      "description": "Set input value to 6 (demic remains 1)"
+    },
+    {
+      "step": 8,
+      "action": "step_sim",
+      "ticks": 1,
+      "screenshot": "artifacts/screenshots/seven_seg_03_numeral_6_demic.png",
+      "description": "Stepped simulation: 7-segment display shows numeral 6 with active decimal point"
+    }
+  ]
+}

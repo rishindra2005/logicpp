@@ -1,0 +1,454 @@
+#include "logicpp/gui/items/symbol_renderer.hpp"
+#include <QPainterPath>
+#include <QFont>
+#include <cmath>
+
+namespace logicpp::gui {
+
+void SymbolRenderer::drawTerminalPin(QPainter* painter, const QPointF& pos, bool is_hovered, bool is_inverted) {
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+
+    if (is_hovered) {
+        // Glowing halo for snapping
+        painter->setBrush(Qt::NoBrush);
+        painter->setPen(QPen(QColor(0, 229, 255, 180), 3.0));
+        painter->drawEllipse(pos, 6.0, 6.0);
+    }
+
+    if (is_inverted) {
+        painter->setBrush(QBrush(Qt::white));
+        painter->setPen(QPen(QColor(30, 30, 30), 1.5));
+        painter->drawEllipse(pos, 3.0, 3.0);
+    } else {
+        painter->setBrush(QBrush(QColor(0, 229, 255)));
+        painter->setPen(QPen(QColor(0, 150, 180), 1.0));
+        painter->drawEllipse(pos, 2.5, 2.5);
+    }
+
+    painter->restore();
+}
+
+void SymbolRenderer::drawGate(QPainter* painter, const QString& type_name, const QRectF& bounds, bool inverted_out) {
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+
+    QPen pen(QColor(40, 40, 40), 2.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+    QBrush brush(QColor(245, 248, 250));
+    painter->setPen(pen);
+    painter->setBrush(brush);
+
+    qreal l = bounds.left();
+    qreal r = bounds.right();
+    qreal t = bounds.top();
+    qreal b = bounds.bottom();
+    qreal mid_y = bounds.center().y();
+    qreal mid_x = bounds.center().x();
+
+    QPainterPath path;
+
+    if (type_name == "AndGate" || type_name == "NandGate") {
+        // Flat back, horizontal lines, half-circle front
+        path.moveTo(l, t);
+        path.lineTo(mid_x, t);
+        path.arcTo(QRectF(mid_x - (mid_x - l), t, (r - l), b - t), 90, -180);
+        path.lineTo(l, b);
+        path.closeSubpath();
+        painter->drawPath(path);
+    } else if (type_name == "OrGate" || type_name == "NorGate") {
+        // Concave back arc, two curved arcs meeting at (r, mid_y)
+        path.moveTo(l, t);
+        path.quadTo(l + 10, mid_y, l, b);
+        path.quadTo(mid_x, b, r, mid_y);
+        path.quadTo(mid_x, t, l, t);
+        path.closeSubpath();
+        painter->drawPath(path);
+    } else if (type_name == "XorGate" || type_name == "XnorGate") {
+        // Concave back curve 1 (isolated arc behind body)
+        QPainterPath backArc;
+        backArc.moveTo(l - 6, t);
+        backArc.quadTo(l + 4, mid_y, l - 6, b);
+        painter->drawPath(backArc);
+
+        // Body: inner arc + curved front
+        path.moveTo(l, t);
+        path.quadTo(l + 10, mid_y, l, b);
+        path.quadTo(mid_x, b, r, mid_y);
+        path.quadTo(mid_x, t, l, t);
+        path.closeSubpath();
+        painter->drawPath(path);
+    } else if (type_name == "NotGate" || type_name == "BufferGate" || type_name == "TriStateBuffer") {
+        // Triangle pointing right
+        qreal tip_x = inverted_out ? (r - 6) : r;
+        path.moveTo(l, t);
+        path.lineTo(tip_x, mid_y);
+        path.lineTo(l, b);
+        path.closeSubpath();
+        painter->drawPath(path);
+
+        if (type_name == "TriStateBuffer") {
+            // Draw enable line entering from bottom
+            painter->drawLine(QPointF(mid_x, b), QPointF(mid_x, b - 8));
+        }
+    } else {
+        // Fallback rectangle
+        painter->drawRoundedRect(bounds, 4, 4);
+    }
+
+    if (inverted_out) {
+        painter->setBrush(Qt::white);
+        painter->drawEllipse(QPointF(r - 3, mid_y), 3.0, 3.0);
+    }
+
+    painter->restore();
+}
+
+void SymbolRenderer::drawPlexer(QPainter* painter, const QString& type_name, const QRectF& bounds, const QString& label) {
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+
+    QPen pen(QColor(40, 40, 40), 2.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+    painter->setPen(pen);
+    painter->setBrush(QBrush(QColor(240, 244, 248)));
+
+    qreal l = bounds.left();
+    qreal r = bounds.right();
+    qreal t = bounds.top();
+    qreal b = bounds.bottom();
+
+    if (type_name == "Multiplexer") {
+        // Trapezoid narrowing to the right
+        QPolygonF poly;
+        poly << QPointF(l, t) << QPointF(r, t + 10)
+             << QPointF(r, b - 10) << QPointF(l, b);
+        painter->drawPolygon(poly);
+    } else if (type_name == "Demultiplexer") {
+        // Trapezoid widening to the right
+        QPolygonF poly;
+        poly << QPointF(l, t + 10) << QPointF(r, t)
+             << QPointF(r, b) << QPointF(l, b - 10);
+        painter->drawPolygon(poly);
+    } else {
+        // Decoder / Priority Encoder / BitSelector: rectangle
+        painter->drawRoundedRect(bounds, 4, 4);
+    }
+
+    // Text Label
+    painter->setPen(QColor(30, 30, 30));
+    QFont font = painter->font();
+    font.setBold(true);
+    font.setPointSize(9);
+    painter->setFont(font);
+    painter->drawText(bounds, Qt::AlignCenter, label.isEmpty() ? type_name : label);
+
+    painter->restore();
+}
+
+void SymbolRenderer::drawArithmetic(QPainter* painter, const QString& type_name, const QRectF& bounds, const QString& label) {
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+
+    painter->setPen(QPen(QColor(40, 40, 40), 2.0));
+    painter->setBrush(QBrush(QColor(245, 248, 252)));
+    painter->drawRoundedRect(bounds, 4, 4);
+
+    QString symbol = label;
+    if (symbol.isEmpty()) {
+        if (type_name == "Adder") symbol = "+";
+        else if (type_name == "Subtractor") symbol = "-";
+        else if (type_name == "Multiplier") symbol = "\xC3\x97"; // ×
+        else if (type_name == "Divider") symbol = "\xC3\xB7";    // ÷
+        else if (type_name == "Negator") symbol = "-A";
+        else if (type_name == "Comparator") symbol = "CMP";
+        else if (type_name == "Shifter") symbol = "<<";
+        else symbol = type_name;
+    }
+
+    painter->setPen(QColor(20, 20, 20));
+    QFont font = painter->font();
+    font.setBold(true);
+    font.setPointSize(12);
+    painter->setFont(font);
+    painter->drawText(bounds, Qt::AlignCenter, symbol);
+
+    painter->restore();
+}
+
+void SymbolRenderer::drawSequential(QPainter* painter, const QString& type_name, const QRectF& bounds, const QString& label) {
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+
+    painter->setPen(QPen(QColor(40, 40, 40), 2.0));
+    painter->setBrush(QBrush(QColor(248, 248, 255)));
+    painter->drawRoundedRect(bounds, 4, 4);
+
+    // Draw clock chevron > on left side near bottom
+    qreal clk_y = bounds.bottom() - 15;
+    QPainterPath clkPath;
+    clkPath.moveTo(bounds.left(), clk_y - 6);
+    clkPath.lineTo(bounds.left() + 8, clk_y);
+    clkPath.lineTo(bounds.left(), clk_y + 6);
+    painter->drawPath(clkPath);
+
+    painter->setPen(QColor(20, 20, 20));
+    QFont font = painter->font();
+    font.setBold(true);
+    font.setPointSize(9);
+    painter->setFont(font);
+    painter->drawText(bounds, Qt::AlignCenter, label.isEmpty() ? type_name : label);
+
+    painter->restore();
+}
+
+void SymbolRenderer::drawMemory(QPainter* painter, const QString& type_name, const QRectF& bounds, const QString& label) {
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+
+    painter->setPen(QPen(QColor(30, 40, 60), 2.0));
+    painter->setBrush(QBrush(QColor(235, 240, 248)));
+    painter->drawRoundedRect(bounds, 4, 4);
+
+    painter->setPen(QColor(20, 30, 50));
+    QFont font = painter->font();
+    font.setBold(true);
+    font.setPointSize(10);
+    painter->setFont(font);
+    painter->drawText(bounds, Qt::AlignCenter, label.isEmpty() ? type_name : label);
+
+    painter->restore();
+}
+
+void SymbolRenderer::drawMicroarch(QPainter* painter, const QString& type_name, const QRectF& bounds, const QString& label) {
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+
+    painter->setPen(QPen(QColor(40, 40, 40), 2.0));
+    painter->setBrush(QBrush(QColor(240, 242, 246)));
+
+    if (type_name == "Alu") {
+        // Standard ALU V-notch chevron polygon
+        qreal l = bounds.left();
+        qreal r = bounds.right();
+        qreal t = bounds.top();
+        qreal b = bounds.bottom();
+        qreal mid_x = bounds.center().x();
+
+        QPolygonF poly;
+        poly << QPointF(l, t)
+             << QPointF(mid_x - 15, t)
+             << QPointF(mid_x, t + 15)
+             << QPointF(mid_x + 15, t)
+             << QPointF(r, t)
+             << QPointF(r - 10, b)
+             << QPointF(l + 10, b);
+        painter->drawPolygon(poly);
+
+        painter->setPen(QColor(20, 20, 20));
+        QFont font = painter->font();
+        font.setBold(true);
+        font.setPointSize(10);
+        painter->setFont(font);
+        painter->drawText(QRectF(l, t + 15, r - l, b - t - 15), Qt::AlignCenter, "ALU");
+    } else {
+        painter->drawRoundedRect(bounds, 4, 4);
+        painter->setPen(QColor(20, 20, 20));
+        QFont font = painter->font();
+        font.setBold(true);
+        font.setPointSize(9);
+        painter->setFont(font);
+        painter->drawText(bounds, Qt::AlignCenter, label.isEmpty() ? type_name : label);
+    }
+
+    painter->restore();
+}
+
+void SymbolRenderer::drawDisplay(QPainter* painter, const QString& type_name,
+                                const QRectF& bounds, const core::LogicVector& state,
+                                bool active, const QString& text) {
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+
+    if (type_name == "Led") {
+        // LED circular bezel
+        painter->setPen(QPen(QColor(80, 80, 80), 2.0));
+        bool on = (state.get_bit(0) == core::Logic4::One) || active;
+        QColor ledColor = on ? QColor(0, 255, 0) : QColor(0, 100, 0);
+
+        painter->setBrush(QBrush(ledColor));
+        painter->drawEllipse(bounds);
+
+        if (on) {
+            // Bright center highlight
+            painter->setBrush(QBrush(QColor(200, 255, 200, 180)));
+            painter->setPen(Qt::NoPen);
+            painter->drawEllipse(bounds.center() - QPointF(2, 2), bounds.width() * 0.25, bounds.height() * 0.25);
+        }
+    } else if (type_name == "PushButton") {
+        painter->setPen(QPen(QColor(60, 60, 60), 2.0));
+        painter->setBrush(active ? QBrush(QColor(180, 180, 180)) : QBrush(QColor(230, 230, 230)));
+        painter->drawRoundedRect(bounds, 4, 4);
+
+        painter->setBrush(active ? QBrush(QColor(200, 50, 50)) : QBrush(QColor(230, 70, 70)));
+        QRectF btnRect = bounds.adjusted(6, 6, -6, -6);
+        painter->drawEllipse(btnRect);
+    } else if (type_name == "ToggleSwitch") {
+        painter->setPen(QPen(QColor(60, 60, 60), 2.0));
+        painter->setBrush(QBrush(QColor(220, 220, 220)));
+        painter->drawRoundedRect(bounds, 4, 4);
+
+        bool on = (state.get_bit(0) == core::Logic4::One) || active;
+        QRectF rocker = bounds.adjusted(4, 4, -4, -4);
+        qreal mid_x = rocker.center().x();
+        if (on) {
+            painter->setBrush(QBrush(QColor(0, 200, 0)));
+            painter->drawRoundedRect(QRectF(mid_x, rocker.top(), rocker.width() / 2, rocker.height()), 2, 2);
+        } else {
+            painter->setBrush(QBrush(QColor(140, 140, 140)));
+            painter->drawRoundedRect(QRectF(rocker.left(), rocker.top(), rocker.width() / 2, rocker.height()), 2, 2);
+        }
+    } else if (type_name == "SevenSegmentDisplay" || type_name == "HexDigitDisplay") {
+        painter->setPen(QPen(QColor(40, 40, 40), 2.0));
+        painter->setBrush(QBrush(QColor(20, 20, 20))); // Dark display face
+        painter->drawRoundedRect(bounds, 4, 4);
+
+        QString dispChar = text;
+        if (dispChar.isEmpty() && state.width() > 0) {
+            uint64_t val = state.to_uint64_lossy();
+            dispChar = QString::number(val, 16).toUpper();
+        }
+
+        painter->setPen(QColor(255, 30, 30));
+        QFont font = painter->font();
+        font.setBold(true);
+        font.setPointSize(18);
+        painter->setFont(font);
+        painter->drawText(bounds, Qt::AlignCenter, dispChar.isEmpty() ? "0" : dispChar);
+
+        // Draw decimal point (demic / DP)
+        QPointF dpPos(bounds.right() - 8, bounds.bottom() - 10);
+        if (active) {
+            painter->setBrush(QBrush(QColor(255, 30, 30)));
+            painter->setPen(QPen(QColor(255, 120, 120), 1.0));
+            painter->drawEllipse(dpPos, 3.5, 3.5);
+            // Highlight
+            painter->setBrush(QBrush(QColor(255, 200, 200, 200)));
+            painter->setPen(Qt::NoPen);
+            painter->drawEllipse(dpPos - QPointF(1, 1), 1.0, 1.0);
+        } else {
+            painter->setBrush(QBrush(QColor(50, 15, 15)));
+            painter->setPen(QPen(QColor(70, 25, 25), 1.0));
+            painter->drawEllipse(dpPos, 3.5, 3.5);
+        }
+    } else {
+        painter->setPen(QPen(QColor(50, 50, 50), 2.0));
+        painter->setBrush(QBrush(QColor(235, 235, 240)));
+        painter->drawRoundedRect(bounds, 4, 4);
+        painter->setPen(QColor(20, 20, 20));
+        painter->drawText(bounds, Qt::AlignCenter, type_name);
+    }
+
+    painter->restore();
+}
+
+void SymbolRenderer::drawWiring(QPainter* painter, const QString& type_name,
+                                const QRectF& bounds, const QString& label,
+                                const core::LogicVector& state) {
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+
+    if (type_name == "InputPin" || type_name == "OutputPin") {
+        painter->setPen(QPen(QColor(40, 40, 40), 2.0));
+        painter->setBrush(QBrush(QColor(250, 250, 250)));
+        painter->drawRoundedRect(bounds, 3, 3);
+
+        QString text = label;
+        if (text.isEmpty() && state.width() > 0) {
+            text = QString::fromStdString(state.to_string());
+        }
+
+        painter->setPen(QColor(20, 20, 20));
+        QFont font = painter->font();
+        font.setBold(true);
+        font.setPointSize(8);
+        painter->setFont(font);
+        painter->drawText(bounds, Qt::AlignCenter, text.isEmpty() ? (type_name == "InputPin" ? "IN" : "OUT") : text);
+    } else if (type_name == "ClockGenerator" || type_name == "Clock") {
+        painter->setPen(QPen(QColor(40, 40, 40), 2.0));
+        painter->setBrush(QBrush(QColor(245, 248, 255)));
+        painter->drawRoundedRect(bounds, 3, 3);
+
+        // Square wave glyph
+        qreal cy = bounds.center().y();
+        qreal h = bounds.height() * 0.3;
+        qreal l = bounds.left() + 6;
+        qreal w = (bounds.width() - 12) / 4.0;
+        QPainterPath wave;
+        wave.moveTo(l, cy + h);
+        wave.lineTo(l + w, cy + h);
+        wave.lineTo(l + w, cy - h);
+        wave.lineTo(l + 2 * w, cy - h);
+        wave.lineTo(l + 2 * w, cy + h);
+        wave.lineTo(l + 3 * w, cy + h);
+        wave.lineTo(l + 3 * w, cy - h);
+        wave.lineTo(l + 4 * w, cy - h);
+        painter->drawPath(wave);
+    } else if (type_name == "VCC") {
+        painter->setPen(QPen(QColor(40, 40, 40), 2.0));
+        painter->drawLine(bounds.center().x(), bounds.bottom(), bounds.center().x(), bounds.top() + 6);
+        painter->drawLine(bounds.left() + 4, bounds.top() + 6, bounds.right() - 4, bounds.top() + 6);
+    } else if (type_name == "GND") {
+        painter->setPen(QPen(QColor(40, 40, 40), 2.0));
+        qreal cx = bounds.center().x();
+        painter->drawLine(cx, bounds.top(), cx, bounds.top() + 8);
+        painter->drawLine(cx - 10, bounds.top() + 8, cx + 10, bounds.top() + 8);
+        painter->drawLine(cx - 6, bounds.top() + 12, cx + 6, bounds.top() + 12);
+        painter->drawLine(cx - 2, bounds.top() + 16, cx + 2, bounds.top() + 16);
+    } else {
+        painter->setPen(QPen(QColor(40, 40, 40), 2.0));
+        painter->setBrush(QBrush(QColor(245, 245, 245)));
+        painter->drawRoundedRect(bounds, 3, 3);
+        painter->setPen(QColor(20, 20, 20));
+        QFont font = painter->font();
+        font.setPointSize(8);
+        painter->setFont(font);
+        painter->drawText(bounds, Qt::AlignCenter, label.isEmpty() ? type_name : label);
+    }
+
+    painter->restore();
+}
+
+void SymbolRenderer::drawVerilog(QPainter* painter, const QString& module_name,
+                                const QRectF& bounds, bool compiled, bool has_error) {
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+
+    QColor borderColor = has_error ? QColor(220, 20, 60) : QColor(50, 100, 180);
+    painter->setPen(QPen(borderColor, 2.0));
+    painter->setBrush(QBrush(QColor(248, 250, 255)));
+    painter->drawRoundedRect(bounds, 6, 6);
+
+    // Top Header Banner
+    QRectF headerRect(bounds.left(), bounds.top(), bounds.width(), 20);
+    painter->setPen(Qt::NoPen);
+    painter->setBrush(has_error ? QBrush(QColor(255, 230, 230)) : QBrush(QColor(230, 240, 255)));
+    painter->drawRoundedRect(headerRect, 6, 6);
+    painter->drawRect(QRectF(bounds.left(), bounds.top() + 14, bounds.width(), 6));
+
+    painter->setPen(QColor(30, 60, 120));
+    QFont font = painter->font();
+    font.setBold(true);
+    font.setPointSize(8);
+    painter->setFont(font);
+    QString title = QString("HDL: %1").arg(module_name.isEmpty() ? "module" : module_name);
+    painter->drawText(headerRect.adjusted(6, 0, -20, 0), Qt::AlignVCenter | Qt::AlignLeft, title);
+
+    // Status Indicator
+    QRectF statusRect(bounds.right() - 16, bounds.top() + 4, 12, 12);
+    painter->setBrush(has_error ? QBrush(QColor(220, 20, 60)) : (compiled ? QBrush(QColor(0, 200, 0)) : QBrush(QColor(200, 200, 0))));
+    painter->setPen(Qt::NoPen);
+    painter->drawEllipse(statusRect);
+
+    painter->restore();
+}
+
+} // namespace logicpp::gui
