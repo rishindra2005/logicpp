@@ -1,0 +1,86 @@
+# Build directories and CMake files
+build/
+build*/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+CMakeScripts/
+Testing/
+Makefile
+CTestTestfile.cmake
+DartConfiguration.tcl
+compile_commands.json
+install_manifest.txt
+
+# Compiled object files, static/shared libraries, and executables
+*.o
+*.obj
+*.ko
+*.slo
+*.a
+*.lib
+*.so
+*.so.*
+*.dylib
+*.dll
+*.exe
+*.out
+*.app
+
+# Qt generated files
+*_autogen/
+*.moc
+moc_*.cpp
+moc_*.h
+ui_*.h
+qrc_*.cpp
+*.qmlc
+*.jsc
+.qmake.stash
+.qmake.cache
+
+# Python cache and virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+.env
+.venv
+venv/
+env/
+
+# EDA and simulation waveforms/outputs
+*.vcd
+*.fst
+*.ghw
+*.vvp
+*.log
+
+# Project-specific artifacts, scratch directories, and test reports
+artifacts/
+scratch/
+.agents/
+test_report.html
+test_report.md
+
+# IDEs and editor configurations
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.#*
+*.user
+*.user.*
+*.suo
+*.sublime-project
+*.sublime-workspace
+
+# Operating system files
+.DS_Store
+.DS_Store?
+._*
+Thumbs.db
