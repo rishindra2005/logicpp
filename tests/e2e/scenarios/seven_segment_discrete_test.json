@@ -1,0 +1,142 @@
+{
+  "scenario_name": "Seven_Segment_Discrete_LED_Demic_Verification",
+  "description": "Verifies 7-Segment LED display with decimal point (demic) for values 7, 4, and 6 in discrete wire mode",
+  "canvas": {
+    "width": 600,
+    "height": 450
+  },
+  "steps": [
+    {
+      "step": 1,
+      "action": "load_circuit",
+      "file": "tests/e2e/circuits/seven_segment_discrete_layout.json",
+      "description": "Loaded discrete 7-segment circuit"
+    },
+    {
+      "step": 2,
+      "action": "poke",
+      "target_component": "IN_A",
+      "target_state": "1",
+      "description": "A=1"
+    },
+    {
+      "step": 3,
+      "action": "poke",
+      "target_component": "IN_B",
+      "target_state": "1",
+      "description": "B=1"
+    },
+    {
+      "step": 4,
+      "action": "poke",
+      "target_component": "IN_C",
+      "target_state": "1",
+      "description": "C=1"
+    },
+    {
+      "step": 5,
+      "action": "poke",
+      "target_component": "IN_D",
+      "target_state": "0",
+      "description": "D=0"
+    },
+    {
+      "step": 6,
+      "action": "poke",
+      "target_component": "IN_E",
+      "target_state": "0",
+      "description": "E=0"
+    },
+    {
+      "step": 7,
+      "action": "poke",
+      "target_component": "IN_F",
+      "target_state": "0",
+      "description": "F=0"
+    },
+    {
+      "step": 8,
+      "action": "poke",
+      "target_component": "IN_G",
+      "target_state": "0",
+      "description": "G=0"
+    },
+    {
+      "step": 9,
+      "action": "poke",
+      "target_component": "IN_DP",
+      "target_state": "1",
+      "description": "DP=1"
+    },
+    {
+      "step": 10,
+      "action": "step_sim",
+      "ticks": 1,
+      "screenshot": "artifacts/screenshots/discrete_s7_numeral_7_demic.png",
+      "description": "Discrete 7-segment display shows numeral 7 with demic"
+    },
+    {
+      "step": 11,
+      "action": "poke",
+      "target_component": "IN_A",
+      "target_state": "0",
+      "description": "A=0"
+    },
+    {
+      "step": 12,
+      "action": "poke",
+      "target_component": "IN_F",
+      "target_state": "1",
+      "description": "F=1"
+    },
+    {
+      "step": 13,
+      "action": "poke",
+      "target_component": "IN_G",
+      "target_state": "1",
+      "description": "G=1"
+    },
+    {
+      "step": 14,
+      "action": "step_sim",
+      "ticks": 1,
+      "screenshot": "artifacts/screenshots/discrete_s7_numeral_4_demic.png",
+      "description": "Discrete 7-segment display shows numeral 4 with demic"
+    },
+    {
+      "step": 15,
+      "action": "poke",
+      "target_component": "IN_A",
+      "target_state": "1",
+      "description": "A=1"
+    },
+    {
+      "step": 16,
+      "action": "poke",
+      "target_component": "IN_B",
+      "target_state": "0",
+      "description": "B=0"
+    },
+    {
+      "step": 17,
+      "action": "poke",
+      "target_component": "IN_D",
+      "target_state": "1",
+      "description": "D=1"
+    },
+    {
+      "step": 18,
+      "action": "poke",
+      "target_component": "IN_E",
+      "target_state": "1",
+      "description": "E=1"
+    },
+    {
+      "step": 19,
+      "action": "step_sim",
+      "ticks": 1,
+      "screenshot": "artifacts/screenshots/discrete_s7_numeral_6_demic.png",
+      "description": "Discrete 7-segment display shows numeral 6 with demic"
+    }
+  ]
+}

@@ -71,15 +71,20 @@ public:
     [[nodiscard]] bool isActive() const noexcept { return is_active_; }
     void toggleActive();
 
+    void setHoveredPin(int pin_idx);
+    [[nodiscard]] int hoveredPin() const noexcept { return hovered_pin_; }
+
     // QGraphicsItem Interface
     [[nodiscard]] QRectF boundingRect() const override;
     [[nodiscard]] QPainterPath shape() const override;
     void paint(QPainter* painter, const QStyleOptionGraphicsItem* option, QWidget* widget) override;
 
     void updateDefaultPins();
+    void initializeDefaultProperties();
 
 signals:
     void componentMoved(ComponentItem* item);
+    void componentMovedWithDelta(ComponentItem* item, const QPointF& delta);
     void componentModified(ComponentItem* item);
 
 protected:
@@ -96,6 +101,7 @@ private:
     bool is_active_{false};
     QRectF body_rect_{-20, -20, 40, 40};
     int hovered_pin_{-1};
+    QPointF last_pos_{0, 0};
 
     void setupGeometry();
     QPointF rotatePoint(const QPointF& pt) const;

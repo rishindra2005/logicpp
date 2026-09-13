@@ -5,25 +5,31 @@
 
 namespace logicpp::gui {
 
-void SymbolRenderer::drawTerminalPin(QPainter* painter, const QPointF& pos, bool is_hovered, bool is_inverted) {
+void SymbolRenderer::drawTerminalPin(QPainter* painter, const QPointF& pos, bool is_hovered, bool is_inverted, bool is_connected) {
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing, true);
 
     if (is_hovered) {
-        // Glowing halo for snapping
+        // Glowing halo for magnetic snapping
         painter->setBrush(Qt::NoBrush);
-        painter->setPen(QPen(QColor(0, 229, 255, 180), 3.0));
-        painter->drawEllipse(pos, 6.0, 6.0);
+        painter->setPen(QPen(QColor(0, 229, 255, 200), 3.0));
+        painter->drawEllipse(pos, 7.0, 7.0);
     }
 
     if (is_inverted) {
-        painter->setBrush(QBrush(Qt::white));
+        painter->setBrush(QBrush(is_connected ? QColor(0, 229, 255) : Qt::white));
         painter->setPen(QPen(QColor(30, 30, 30), 1.5));
+        painter->drawEllipse(pos, 3.5, 3.5);
+    } else if (is_connected) {
+        // Solid dot indicating connected wire/net
+        painter->setBrush(QBrush(QColor(0, 229, 255)));
+        painter->setPen(QPen(QColor(0, 160, 200), 1.0));
         painter->drawEllipse(pos, 3.0, 3.0);
     } else {
-        painter->setBrush(QBrush(QColor(0, 229, 255)));
-        painter->setPen(QPen(QColor(0, 150, 180), 1.0));
-        painter->drawEllipse(pos, 2.5, 2.5);
+        // Hollow ring indicating unconnected pin terminal
+        painter->setBrush(QBrush(QColor(30, 35, 40)));
+        painter->setPen(QPen(QColor(0, 200, 240), 1.5));
+        painter->drawEllipse(pos, 3.0, 3.0);
     }
 
     painter->restore();
@@ -264,7 +270,7 @@ void SymbolRenderer::drawMicroarch(QPainter* painter, const QString& type_name, 
 
 void SymbolRenderer::drawDisplay(QPainter* painter, const QString& type_name,
                                 const QRectF& bounds, const core::LogicVector& state,
-                                bool active, const QString& text) {
+                                bool active, const QString& text, uint8_t seg_mask) {
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing, true);
 
@@ -306,9 +312,67 @@ void SymbolRenderer::drawDisplay(QPainter* painter, const QString& type_name,
             painter->setBrush(QBrush(QColor(140, 140, 140)));
             painter->drawRoundedRect(QRectF(rocker.left(), rocker.top(), rocker.width() / 2, rocker.height()), 2, 2);
         }
-    } else if (type_name == "SevenSegmentDisplay" || type_name == "HexDigitDisplay") {
-        painter->setPen(QPen(QColor(40, 40, 40), 2.0));
-        painter->setBrush(QBrush(QColor(20, 20, 20))); // Dark display face
+    } else if (type_name == "SevenSegmentDisplay") {
+        painter->setPen(QPen(QColor(50, 54, 60), 2.0));
+        painter->setBrush(QBrush(QColor(16, 18, 22))); // Dark display face
+        painter->drawRoundedRect(bounds, 4, 4);
+
+        // Draw pin labels next to each terminal pin
+        QFont labelFont("Arial", 6, QFont::Bold);
+        painter->setFont(labelFont);
+        painter->setPen(QColor(120, 130, 145));
+
+        static const char* seg_labels[7] = {"a", "b", "c", "d", "e", "f", "g"};
+        for (int i = 0; i < 7; ++i) {
+            qreal py = bounds.center().y() - 30.0 + i * 10.0;
+            painter->drawText(QRectF(bounds.left() + 2, py - 5, 12, 10), Qt::AlignVCenter | Qt::AlignLeft, seg_labels[i]);
+        }
+        painter->drawText(QRectF(bounds.right() - 14, bounds.bottom() - 15, 12, 10), Qt::AlignVCenter | Qt::AlignRight, "dp");
+
+        // Segment geometries
+        qreal cx = bounds.center().x() + 3.0;
+        qreal cy = bounds.center().y();
+        qreal hw = 9.0;
+        qreal hh = 20.0;
+        qreal th = 3.2;
+
+        QRectF segRects[7] = {
+            QRectF(cx - hw + 1.5, cy - hh, (hw - 1.5) * 2.0, th),               // a: top
+            QRectF(cx + hw - th, cy - hh + th + 0.5, th, hh - 1.5 * th - 1.0),  // b: top-right
+            QRectF(cx + hw - th, cy + 0.5 * th + 0.5, th, hh - 1.5 * th - 1.0),  // c: bottom-right
+            QRectF(cx - hw + 1.5, cy + hh - th, (hw - 1.5) * 2.0, th),          // d: bottom
+            QRectF(cx - hw, cy + 0.5 * th + 0.5, th, hh - 1.5 * th - 1.0),      // e: bottom-left
+            QRectF(cx - hw, cy - hh + th + 0.5, th, hh - 1.5 * th - 1.0),      // f: top-left
+            QRectF(cx - hw + 1.5, cy - 0.5 * th, (hw - 1.5) * 2.0, th)          // g: middle
+        };
+
+        QColor onColor(255, 30, 30);
+        QColor offColor(42, 15, 15);
+        QPen onPen(QColor(255, 120, 120), 0.6);
+        QPen offPen(QColor(55, 20, 20), 0.5);
+
+        for (int i = 0; i < 7; ++i) {
+            bool on = (seg_mask & (1U << i)) != 0;
+            painter->setBrush(on ? onColor : offColor);
+            painter->setPen(on ? onPen : offPen);
+            painter->drawRoundedRect(segRects[i], 1.2, 1.2);
+        }
+
+        // Draw decimal point (DP)
+        QPointF dpPos(cx + hw + 4.5, cy + hh - th * 0.5);
+        bool dp_on = ((seg_mask & (1U << 7)) != 0) || active;
+        if (dp_on) {
+            painter->setBrush(QBrush(QColor(255, 30, 30)));
+            painter->setPen(QPen(QColor(255, 120, 120), 1.0));
+            painter->drawEllipse(dpPos, 2.5, 2.5);
+        } else {
+            painter->setBrush(QBrush(QColor(42, 15, 15)));
+            painter->setPen(QPen(QColor(55, 20, 20), 0.5));
+            painter->drawEllipse(dpPos, 2.5, 2.5);
+        }
+    } else if (type_name == "HexDigitDisplay") {
+        painter->setPen(QPen(QColor(50, 54, 60), 2.0));
+        painter->setBrush(QBrush(QColor(16, 18, 22)));
         painter->drawRoundedRect(bounds, 4, 4);
 
         QString dispChar = text;
@@ -317,27 +381,21 @@ void SymbolRenderer::drawDisplay(QPainter* painter, const QString& type_name,
             dispChar = QString::number(val, 16).toUpper();
         }
 
-        painter->setPen(QColor(255, 30, 30));
-        QFont font = painter->font();
-        font.setBold(true);
-        font.setPointSize(18);
+        painter->setPen(QColor(255, 35, 35));
+        QFont font("Monospace", 20, QFont::Bold);
         painter->setFont(font);
         painter->drawText(bounds, Qt::AlignCenter, dispChar.isEmpty() ? "0" : dispChar);
 
-        // Draw decimal point (demic / DP)
+        // Draw decimal point (DP)
         QPointF dpPos(bounds.right() - 8, bounds.bottom() - 10);
         if (active) {
             painter->setBrush(QBrush(QColor(255, 30, 30)));
             painter->setPen(QPen(QColor(255, 120, 120), 1.0));
-            painter->drawEllipse(dpPos, 3.5, 3.5);
-            // Highlight
-            painter->setBrush(QBrush(QColor(255, 200, 200, 200)));
-            painter->setPen(Qt::NoPen);
-            painter->drawEllipse(dpPos - QPointF(1, 1), 1.0, 1.0);
+            painter->drawEllipse(dpPos, 3.0, 3.0);
         } else {
-            painter->setBrush(QBrush(QColor(50, 15, 15)));
-            painter->setPen(QPen(QColor(70, 25, 25), 1.0));
-            painter->drawEllipse(dpPos, 3.5, 3.5);
+            painter->setBrush(QBrush(QColor(42, 15, 15)));
+            painter->setPen(QPen(QColor(55, 20, 20), 0.5));
+            painter->drawEllipse(dpPos, 3.0, 3.0);
         }
     } else {
         painter->setPen(QPen(QColor(50, 50, 50), 2.0));

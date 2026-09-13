@@ -88,6 +88,7 @@ void SchematicScene::addComponentItem(ComponentItem* item) {
     components_.push_back(item);
     addItem(item);
     connect(item, &ComponentItem::componentMoved, this, &SchematicScene::onComponentMoved);
+    connect(item, &ComponentItem::componentMovedWithDelta, this, &SchematicScene::onComponentMovedWithDelta);
     updateSolderDots();
 }
 
@@ -232,7 +233,7 @@ void SchematicScene::addWireRoute(const std::vector<GraphicWireSegment>& segs,
     // Helper to connect pin at a given position to net
     auto connectPinAt = [&](const QPointF& pt, uint32_t net_id) {
         for (auto* comp_item : components_) {
-            int pin_idx = comp_item->findPinAtScenePos(pt, 6.0);
+            int pin_idx = comp_item->findPinAtScenePos(pt, 12.0);
             if (pin_idx >= 0) {
                 uint32_t comp_id = comp_item->componentId();
                 auto* comp = netlist().get_component(comp_id);
@@ -358,10 +359,46 @@ void SchematicScene::onNetStateChanged(uint32_t net_id, const core::LogicVector&
             }
         }
     }
+    update();
 }
 
 void SchematicScene::onComponentMoved(ComponentItem*) {
     updateSolderDots();
+    update();
+}
+
+void SchematicScene::onComponentMovedWithDelta(ComponentItem* comp, const QPointF& delta) {
+    if (!comp || (std::abs(delta.x()) < 1e-4 && std::abs(delta.y()) < 1e-4)) return;
+
+    // For each pin on this component, find where it was before the move
+    std::vector<QPointF> old_pin_positions;
+    old_pin_positions.reserve(comp->pins().size());
+    for (const auto& pin : comp->pins()) {
+        old_pin_positions.push_back(comp->pinScenePos(pin.pin_index) - delta);
+    }
+
+    for (auto* wire : wires_) {
+        bool wire_modified = false;
+        auto segs = wire->segments();
+        for (auto& seg : segs) {
+            for (const auto& old_pin : old_pin_positions) {
+                if (QLineF(seg.start, old_pin).length() <= 4.0) {
+                    seg.start += delta;
+                    wire_modified = true;
+                }
+                if (QLineF(seg.end, old_pin).length() <= 4.0) {
+                    seg.end += delta;
+                    wire_modified = true;
+                }
+            }
+        }
+        if (wire_modified) {
+            wire->setSegments(segs);
+        }
+    }
+
+    updateSolderDots();
+    update();
 }
 
 void SchematicScene::clearAll() {

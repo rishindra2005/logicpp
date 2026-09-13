@@ -254,39 +254,88 @@ void WaveformArea::paintEvent(QPaintEvent*) {
         qreal high_y = y + 6;
 
         if (ch.bit_width == 1) {
-            painter.setPen(QPen(QColor(0, 255, 0), 2.0));
             qreal cur_x = header_width;
-            qreal cur_val_y = low_y;
+            core::Logic4 cur_logic = ch.transitions.empty()
+                ? core::Logic4::Zero
+                : (ch.transitions[0].value.width() > 0 ? ch.transitions[0].value.get_bit(0) : core::Logic4::Zero);
+
+            auto logic_to_y = [high_y, low_y](core::Logic4 v) -> qreal {
+                if (v == core::Logic4::One) return high_y;
+                if (v == core::Logic4::Zero) return low_y;
+                return (high_y + low_y) / 2.0;
+            };
+
+            auto logic_to_color = [](core::Logic4 v) -> QColor {
+                if (v == core::Logic4::One) return QColor("#00FF00"); // Bright Green
+                if (v == core::Logic4::Zero) return QColor("#009900"); // Dark Green
+                if (v == core::Logic4::Z) return QColor("#1E90FF");    // Dodger Blue (High-Z)
+                return QColor("#FF3333");                             // Red (Unknown/Conflict)
+            };
+
+            qreal cur_y = logic_to_y(cur_logic);
 
             for (const auto& tr : ch.transitions) {
                 qreal next_x = header_width + tr.sim_time * view_->timeScale();
-                painter.drawLine(QLineF(cur_x, cur_val_y, next_x, cur_val_y));
+                core::Logic4 next_logic = (tr.value.width() > 0) ? tr.value.get_bit(0) : core::Logic4::Zero;
+                qreal next_y = logic_to_y(next_logic);
 
-                qreal next_val_y = (tr.value.width() > 0 && tr.value.get_bit(0) == core::Logic4::One) ? high_y : low_y;
-                if (next_val_y != cur_val_y) {
-                    painter.drawLine(QLineF(next_x, cur_val_y, next_x, next_val_y));
+                if (next_x > cur_x) {
+                    QPen p(logic_to_color(cur_logic), 2.0);
+                    if (cur_logic == core::Logic4::Z) p.setStyle(Qt::DashLine);
+                    painter.setPen(p);
+                    painter.drawLine(QLineF(cur_x, cur_y, next_x, cur_y));
+
+                    if (next_y != cur_y) {
+                        painter.setPen(QPen(QColor(160, 160, 160), 1.0));
+                        painter.drawLine(QLineF(next_x, cur_y, next_x, next_y));
+                    }
                 }
+
                 cur_x = next_x;
-                cur_val_y = next_val_y;
+                cur_y = next_y;
+                cur_logic = next_logic;
             }
-            qreal end_x = header_width + view_->maxTime() * view_->timeScale();
+
+            qreal end_x = std::max(static_cast<qreal>(header_width + view_->maxTime() * view_->timeScale()), cur_x + 80.0);
             if (end_x > cur_x) {
-                painter.drawLine(QLineF(cur_x, cur_val_y, end_x, cur_val_y));
+                QPen p(logic_to_color(cur_logic), 2.0);
+                if (cur_logic == core::Logic4::Z) p.setStyle(Qt::DashLine);
+                painter.setPen(p);
+                painter.drawLine(QLineF(cur_x, cur_y, end_x, cur_y));
             }
         } else {
-            // Bus trace: hexagonal envelopes
+            // Bus trace: hexagonal envelopes with value
             painter.setPen(QPen(QColor(0, 200, 255), 1.5));
             painter.setBrush(QBrush(QColor(0, 100, 150, 40)));
 
             qreal cur_x = header_width;
+            core::LogicVector cur_val = ch.transitions.empty()
+                ? core::LogicVector(ch.bit_width, core::Logic4::Zero)
+                : ch.transitions[0].value;
+
             for (const auto& tr : ch.transitions) {
                 qreal next_x = header_width + tr.sim_time * view_->timeScale();
-                if (next_x > cur_x + 6) {
+                if (next_x > cur_x) {
                     painter.drawRect(QRectF(cur_x, high_y, next_x - cur_x, low_y - high_y));
-                    painter.drawText(QRectF(cur_x, high_y, next_x - cur_x, low_y - high_y),
-                                     Qt::AlignCenter, QString("0x%1").arg(tr.value.to_uint64_lossy(), 0, 16));
+                    if (next_x - cur_x > 15) {
+                        painter.setPen(QColor(220, 240, 255));
+                        painter.drawText(QRectF(cur_x, high_y, next_x - cur_x, low_y - high_y),
+                                         Qt::AlignCenter, QString("0x%1").arg(cur_val.to_uint64_lossy(), 0, 16).toUpper());
+                        painter.setPen(QPen(QColor(0, 200, 255), 1.5));
+                    }
                 }
                 cur_x = next_x;
+                cur_val = tr.value;
+            }
+
+            qreal end_x = std::max(static_cast<qreal>(header_width + view_->maxTime() * view_->timeScale()), cur_x + 80.0);
+            if (end_x > cur_x) {
+                painter.drawRect(QRectF(cur_x, high_y, end_x - cur_x, low_y - high_y));
+                if (end_x - cur_x > 15) {
+                    painter.setPen(QColor(220, 240, 255));
+                    painter.drawText(QRectF(cur_x, high_y, end_x - cur_x, low_y - high_y),
+                                     Qt::AlignCenter, QString("0x%1").arg(cur_val.to_uint64_lossy(), 0, 16).toUpper());
+                }
             }
         }
     }

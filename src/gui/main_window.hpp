@@ -5,6 +5,8 @@
 #include <memory>
 #include <QString>
 
+class QGraphicsItem;
+
 #include "logicpp/core/types.hpp"
 #include "logicpp/core/listener.hpp"
 
@@ -65,6 +67,7 @@ private slots:
     void onSimulationStatusChanged(core::SimStatus status);
     void onTimeAdvanced(core::SimTime time);
     void onSelectionChanged();
+    void onPropertyChanged(QGraphicsItem* item, const QString& key);
 
 private:
     void setupDocks();

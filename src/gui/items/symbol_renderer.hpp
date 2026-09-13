@@ -29,7 +29,8 @@ public:
 
     static void drawDisplay(QPainter* painter, const QString& type_name,
                             const QRectF& bounds, const core::LogicVector& state,
-                            bool active = false, const QString& text = "");
+                            bool active = false, const QString& text = "",
+                            uint8_t seg_mask = 0);
 
     static void drawWiring(QPainter* painter, const QString& type_name,
                            const QRectF& bounds, const QString& label = "",
@@ -39,7 +40,8 @@ public:
                             const QRectF& bounds, bool compiled = true, bool has_error = false);
 
     static void drawTerminalPin(QPainter* painter, const QPointF& pos,
-                                bool is_hovered = false, bool is_inverted = false);
+                                bool is_hovered = false, bool is_inverted = false,
+                                bool is_connected = false);
 };
 
 } // namespace logicpp::gui

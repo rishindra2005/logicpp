@@ -28,9 +28,57 @@ void CadWireRouter::setOrientation(RouterOrientation orient) {
     }
 }
 
+QPointF CadWireRouter::snapPosition(const QPointF& pt) const {
+    if (scene_) {
+        qreal best_pin_dist = 15.0;
+        QPointF best_pin_pt;
+        bool found_pin = false;
+
+        for (const auto* comp : scene_->components()) {
+            for (const auto& pin : comp->pins()) {
+                QPointF p_pos = comp->pinScenePos(pin.pin_index);
+                qreal d = QLineF(pt, p_pos).length();
+                if (d <= best_pin_dist) {
+                    best_pin_dist = d;
+                    best_pin_pt = p_pos;
+                    found_pin = true;
+                }
+            }
+        }
+        if (found_pin) {
+            return best_pin_pt;
+        }
+
+        // Snap to existing wire endpoints or vertices
+        qreal best_wire_dist = 12.0;
+        QPointF best_wire_pt;
+        bool found_wire = false;
+        for (const auto* wire : scene_->wires()) {
+            for (const auto& seg : wire->segments()) {
+                qreal d1 = QLineF(pt, seg.start).length();
+                if (d1 <= best_wire_dist) {
+                    best_wire_dist = d1;
+                    best_wire_pt = seg.start;
+                    found_wire = true;
+                }
+                qreal d2 = QLineF(pt, seg.end).length();
+                if (d2 <= best_wire_dist) {
+                    best_wire_dist = d2;
+                    best_wire_pt = seg.end;
+                    found_wire = true;
+                }
+            }
+        }
+        if (found_wire) {
+            return best_wire_pt;
+        }
+    }
+    return snap_pt_10(pt);
+}
+
 void CadWireRouter::startRouting(const QPointF& start_pos) {
     waypoints_.clear();
-    QPointF snapped = snap_pt_10(start_pos);
+    QPointF snapped = snapPosition(start_pos);
     waypoints_.push_back(snapped);
     current_cursor_ = snapped;
     is_routing_ = true;
@@ -39,7 +87,7 @@ void CadWireRouter::startRouting(const QPointF& start_pos) {
 
 void CadWireRouter::addWaypoint(const QPointF& pos) {
     if (!is_routing_) return;
-    QPointF snapped = snap_pt_10(pos);
+    QPointF snapped = snapPosition(pos);
     if (!waypoints_.empty() && waypoints_.back() == snapped) return;
 
     // Expand orthogonal segments from last waypoint to snapped
@@ -57,14 +105,29 @@ void CadWireRouter::addWaypoint(const QPointF& pos) {
 
 void CadWireRouter::updateCursor(const QPointF& pos) {
     if (!is_routing_) return;
-    current_cursor_ = snap_pt_10(pos);
+    current_cursor_ = snapPosition(pos);
+
+    if (scene_) {
+        for (auto* comp : scene_->components()) {
+            int hovered_idx = -1;
+            for (const auto& pin : comp->pins()) {
+                QPointF p_pos = comp->pinScenePos(pin.pin_index);
+                if (QLineF(current_cursor_, p_pos).length() <= 4.0) {
+                    hovered_idx = static_cast<int>(pin.pin_index);
+                    break;
+                }
+            }
+            comp->setHoveredPin(hovered_idx);
+        }
+    }
+
     emit routeUpdated();
 }
 
 void CadWireRouter::commitRoute(const QPointF& end_pos) {
     if (!is_routing_) return;
 
-    QPointF snapped = snap_pt_10(end_pos);
+    QPointF snapped = snapPosition(end_pos);
     std::vector<GraphicWireSegment> all_segments;
 
     if (!waypoints_.empty()) {
@@ -88,6 +151,12 @@ void CadWireRouter::commitRoute(const QPointF& end_pos) {
     is_routing_ = false;
     is_mouse_down_ = false;
 
+    if (scene_) {
+        for (auto* comp : scene_->components()) {
+            comp->setHoveredPin(-1);
+        }
+    }
+
     if (!all_segments.empty()) {
         emit routeCommitted(all_segments, start_pt, snapped);
     }
@@ -99,6 +168,11 @@ void CadWireRouter::cancelRouting() {
         waypoints_.clear();
         is_routing_ = false;
         is_mouse_down_ = false;
+        if (scene_) {
+            for (auto* comp : scene_->components()) {
+                comp->setHoveredPin(-1);
+            }
+        }
         emit routeCancelled();
         emit routeUpdated();
     }
@@ -128,7 +202,7 @@ bool CadWireRouter::handleMouseRelease(const QPointF& scene_pos) {
     if (!is_routing_) return false;
     is_mouse_down_ = false;
 
-    QPointF snapped = snap_pt_10(scene_pos);
+    QPointF snapped = snapPosition(scene_pos);
     if (!waypoints_.empty() && (waypoints_.front() != snapped || waypoints_.size() > 1)) {
         // Dragged to a different point: commit route immediately!
         commitRoute(snapped);

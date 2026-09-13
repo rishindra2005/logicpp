@@ -11,6 +11,8 @@
 #include "logicpp/gui/serialization/circuit_serializer.hpp"
 #include "logicpp/adapter/simulation_controller.hpp"
 #include "logicpp/core/components/register_components.hpp"
+#include "logicpp/core/components/wiring.hpp"
+#include "logicpp/core/components/io_displays.hpp"
 
 #include <QMenuBar>
 #include <QToolBar>
@@ -277,18 +279,25 @@ void MainWindow::connectSignals() {
     connect(palette_, &ComponentPalette::componentPlacementRequested,
             this, &MainWindow::onComponentPlacementRequested);
 
+    connect(inspector_, &PropertyInspector::propertyChanged,
+            this, &MainWindow::onPropertyChanged);
+
     connect(canvas_, &TabbedCanvas::activeSheetChanged, this, [this](int, SchematicScene* scene) {
         tool_manager_->setScene(scene);
         inspector_->setScene(scene);
         verilog_dock_->setScene(scene);
         if (scene) {
             connect(scene, &QGraphicsScene::selectionChanged, this, &MainWindow::onSelectionChanged);
+            connect(controller_.get(), &adapter::SimulationController::netStateChanged,
+                    scene, &SchematicScene::onNetStateChanged, Qt::UniqueConnection);
         }
     });
 
     if (canvas_->currentScene()) {
         connect(canvas_->currentScene(), &QGraphicsScene::selectionChanged,
                 this, &MainWindow::onSelectionChanged);
+        connect(controller_.get(), &adapter::SimulationController::netStateChanged,
+                canvas_->currentScene(), &SchematicScene::onNetStateChanged, Qt::UniqueConnection);
     }
 }
 
@@ -355,8 +364,13 @@ void MainWindow::onComponentPlacementRequested(const QString& type_name) {
     uint32_t id = next_comp_id_++;
     QString name = QString("%1_%2").arg(type_name).arg(id);
 
-    // Create in Netlist
+    auto* item = new ComponentItem(id, type_name, name);
+
+    // Create in Netlist with item's default properties
     core::PropertyMap props;
+    for (const auto& [k, v] : item->properties()) {
+        props[k] = v;
+    }
     auto core_comp = core::ComponentRegistry::instance().create(type_name.toStdString(), id, scene->netlist(), props);
     if (core_comp) {
         core_comp->set_instance_name(name.toStdString());
@@ -364,7 +378,6 @@ void MainWindow::onComponentPlacementRequested(const QString& type_name) {
         scene->netlist().elaborate();
     }
 
-    auto* item = new ComponentItem(id, type_name, name);
     // Place at center of current view
     if (canvas_->currentView()) {
         QPointF center = canvas_->currentView()->mapToScene(canvas_->currentView()->viewport()->rect().center());
@@ -375,6 +388,102 @@ void MainWindow::onComponentPlacementRequested(const QString& type_name) {
     scene->addComponentItem(item);
     scene->clearSelection();
     item->setSelected(true);
+}
+
+void MainWindow::onPropertyChanged(QGraphicsItem* item, const QString& key) {
+    auto* scene = canvas_->currentScene();
+    if (!scene || !item) return;
+
+    if (item->type() == ComponentItemType) {
+        auto* comp = static_cast<ComponentItem*>(item);
+        auto* core_comp = scene->netlist().get_component(comp->componentId());
+        if (!core_comp) return;
+
+        QString val_str = comp->getProperty(key.toStdString());
+        std::string s = val_str.toStdString();
+
+        if (s == "true" || s == "false") {
+            core_comp->set_property(key.toStdString(), (s == "true"));
+        } else {
+            bool ok = false;
+            uint64_t u_val = 0;
+            if (val_str.startsWith("0x", Qt::CaseInsensitive)) {
+                u_val = val_str.mid(2).toULongLong(&ok, 16);
+            } else if (val_str.startsWith("0b", Qt::CaseInsensitive)) {
+                u_val = val_str.mid(2).toULongLong(&ok, 2);
+            } else {
+                u_val = val_str.toULongLong(&ok, 10);
+            }
+            if (ok) {
+                core_comp->set_property(key.toStdString(), u_val);
+            } else {
+                core_comp->set_property(key.toStdString(), s);
+            }
+        }
+
+        // Live simulation sync for interactive components
+        if (auto* in_pin = dynamic_cast<core::InputPin*>(core_comp)) {
+            if (key == "default_value" || key == "value") {
+                bool ok = false;
+                uint64_t u_val = 0;
+                if (val_str.startsWith("0x", Qt::CaseInsensitive)) {
+                    u_val = val_str.mid(2).toULongLong(&ok, 16);
+                } else if (val_str.startsWith("0b", Qt::CaseInsensitive)) {
+                    u_val = val_str.mid(2).toULongLong(&ok, 2);
+                } else {
+                    u_val = val_str.toULongLong(&ok, 10);
+                }
+                uint8_t w = in_pin->width();
+                core::LogicVector lv = core::LogicVector::from_uint64(w, ok ? u_val : 0);
+                in_pin->set_value(lv);
+                if (in_pin->pin_count() > 0) {
+                    controller_->pokePin(in_pin->pin_id(0), lv);
+                }
+            }
+        } else if (auto* c_comp = dynamic_cast<core::Constant*>(core_comp)) {
+            if (key == "value") {
+                bool ok = false;
+                uint64_t u_val = 0;
+                if (val_str.startsWith("0x", Qt::CaseInsensitive)) {
+                    u_val = val_str.mid(2).toULongLong(&ok, 16);
+                } else if (val_str.startsWith("0b", Qt::CaseInsensitive)) {
+                    u_val = val_str.mid(2).toULongLong(&ok, 2);
+                } else {
+                    u_val = val_str.toULongLong(&ok, 10);
+                }
+                if (c_comp->pin_count() > 0) {
+                    core::LogicVector lv = core::LogicVector::from_uint64(1, ok ? u_val : 0);
+                    controller_->pokePin(c_comp->pin_id(0), lv);
+                }
+            }
+        }
+
+        // Propagate changes and refresh immediately
+        if (controller_) {
+            controller_->stepDelta();
+            controller_->flushUpdates();
+        }
+        scene->update();
+    } else if (item->type() == WireItemType) {
+        auto* wire = static_cast<WireItem*>(item);
+        if (key == "bit_width") {
+            uint32_t nid = wire->netId();
+            if (nid < scene->netlist().nets().size()) {
+                scene->netlist().nets()[nid].bit_width = wire->bitWidth();
+                scene->netlist().elaborate();
+                if (engine_) engine_->elaborate();
+            }
+        } else if (key == "net_name") {
+            uint32_t nid = wire->netId();
+            if (nid < scene->netlist().nets().size()) {
+                scene->netlist().nets()[nid].name = wire->netName().toStdString();
+            }
+        }
+        if (controller_) {
+            controller_->flushUpdates();
+        }
+        scene->update();
+    }
 }
 
 void MainWindow::setFrequency(double hz) {

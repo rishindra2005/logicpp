@@ -73,6 +73,7 @@ public:
 public slots:
     void onNetStateChanged(uint32_t net_id, const core::LogicVector& val);
     void onComponentMoved(ComponentItem* item);
+    void onComponentMovedWithDelta(ComponentItem* comp, const QPointF& delta);
 
 protected:
     void drawBackground(QPainter* painter, const QRectF& rect) override;

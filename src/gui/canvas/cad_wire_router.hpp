@@ -57,6 +57,7 @@ private:
 
     std::vector<GraphicWireSegment> generateOrthogonalSegments(const QPointF& from, const QPointF& to,
                                                                RouterOrientation orient) const;
+    QPointF snapPosition(const QPointF& pt) const;
 };
 
 } // namespace logicpp::gui

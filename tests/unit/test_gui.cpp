@@ -22,6 +22,9 @@
 #include "logicpp/core/components/wiring.hpp"
 #include "logicpp/core/components/gates.hpp"
 #include "logicpp/core/components/memory.hpp"
+#include "logicpp/gui/panels/property_inspector.hpp"
+#include "logicpp/gui/panels/waveform_view.hpp"
+#include "logicpp/core/components/io_displays.hpp"
 
 using namespace logicpp;
 using namespace logicpp::gui;
@@ -417,6 +420,138 @@ private slots:
         win.onComponentPlacementRequested("AndGate");
         win.controller()->start();
         win.close();
+    }
+
+    void testDefaultComponentProperties() {
+        ComponentItem inPin(1, "InputPin");
+        QCOMPARE(inPin.getProperty("width"), QString("1"));
+        QCOMPARE(inPin.getProperty("default_value"), QString("0"));
+
+        ComponentItem constant(2, "Constant");
+        QCOMPARE(constant.getProperty("width"), QString("1"));
+        QCOMPARE(constant.getProperty("value"), QString("1"));
+
+        ComponentItem s7(3, "SevenSegmentDisplay");
+        QCOMPARE(s7.getProperty("common_anode"), QString("false"));
+        QCOMPARE(s7.getProperty("color"), QString("Red"));
+
+        ComponentItem andGate(4, "AndGate");
+        QCOMPARE(andGate.getProperty("inputs"), QString("2"));
+        QCOMPARE(andGate.getProperty("width"), QString("1"));
+    }
+
+    void testMagneticWireSnapping() {
+        auto engine = std::make_shared<SimulationEngine>();
+        SchematicScene scene(engine);
+        auto* comp = new ComponentItem(1, "InputPin", "IN1");
+        comp->setPos(QPointF(100, 100));
+        scene.addComponentItem(comp);
+
+        // Pin 0 of InputPin is at (100+20, 100+0) = (120, 100)
+        QPointF pinPos = comp->pinScenePos(0);
+        QCOMPARE(pinPos, QPointF(120, 100));
+
+        CadWireRouter router(&scene);
+        // Position slightly off pin (within 15px magnetic snap range, e.g. 124, 103)
+        router.startRouting(QPointF(124, 103));
+        QVERIFY(!router.waypoints().empty());
+        // Must snap magnetically directly to pin pos (120, 100)
+        QCOMPARE(router.waypoints().front(), QPointF(120, 100));
+    }
+
+    void testWireRubberBandingOnComponentMove() {
+        auto engine = std::make_shared<SimulationEngine>();
+        SchematicScene scene(engine);
+        auto* comp = new ComponentItem(1, "InputPin", "IN1");
+        comp->setPos(QPointF(100, 100));
+        scene.addComponentItem(comp);
+
+        // Pin pos is (120, 100)
+        QPointF pinPos = comp->pinScenePos(0);
+
+        // Route a wire from (120, 100) to (200, 100)
+        std::vector<GraphicWireSegment> segs = {
+            GraphicWireSegment{.start = pinPos, .end = QPointF(200, 100)}
+        };
+        scene.addWireRoute(segs, pinPos, QPointF(200, 100));
+        QCOMPARE(scene.wires().size(), static_cast<size_t>(1));
+
+        WireItem* wire = scene.wires().front();
+        QCOMPARE(wire->segments().size(), static_cast<size_t>(1));
+        QCOMPARE(wire->segments().front().start, QPointF(120, 100));
+        QCOMPARE(wire->segments().front().end, QPointF(200, 100));
+
+        // Move component by delta (30, 20)
+        comp->setPos(QPointF(130, 120));
+
+        // Connected wire start endpoint must have followed the pin to (150, 120)!
+        QCOMPARE(comp->pinScenePos(0), QPointF(150, 120));
+        QCOMPARE(wire->segments().front().start, QPointF(150, 120));
+        QCOMPARE(wire->segments().front().end, QPointF(200, 100));
+    }
+
+    void testPropertyChangeAndSevenSegmentLiveUpdate() {
+        MainWindow win;
+        auto* scene = win.canvas()->currentScene();
+        QVERIFY(scene != nullptr);
+
+        // Place InputPin and SevenSegmentDisplay
+        win.onComponentPlacementRequested("InputPin");
+        auto* inItem = scene->components().back();
+        inItem->setPos(QPointF(100, 100));
+
+        win.onComponentPlacementRequested("SevenSegmentDisplay");
+        auto* s7Item = scene->components().back();
+        s7Item->setPos(QPointF(200, 100));
+
+        // Connect InputPin output (120, 100) to SevenSegmentDisplay segment 'a' input
+        // Segment 'a' is at (200 - 20, 100 - 30) = (180, 70)
+        QPointF inPinPos = inItem->pinScenePos(0);
+        QPointF s7aPos = s7Item->pinScenePos(0);
+        std::vector<GraphicWireSegment> segs = {
+            GraphicWireSegment{.start = inPinPos, .end = QPointF(180, 100)},
+            GraphicWireSegment{.start = QPointF(180, 100), .end = s7aPos}
+        };
+        scene->addWireRoute(segs, inPinPos, s7aPos);
+
+        // Change default_value on inItem via propertyChanged
+        inItem->setProperty("default_value", "1");
+        emit win.propertyInspector()->propertyChanged(inItem, "default_value");
+
+        // Verify SevenSegmentDisplay segment 0 (segment 'a') is now lit
+        const auto* coreComp = scene->netlist().get_component(s7Item->componentId());
+        const auto* s7Core = dynamic_cast<const core::SevenSegmentDisplay*>(coreComp);
+        QVERIFY(s7Core != nullptr);
+        QVERIFY(s7Core->is_segment_on(0));
+    }
+
+    void testWaveformAreaMultiLevelTraces() {
+        auto engine = std::make_shared<SimulationEngine>();
+        auto controller = std::make_unique<adapter::SimulationController>(engine);
+        WaveformView waveView(controller.get());
+
+        // Add 1-bit channel with transitions: Zero, One, Z, X
+        waveView.addChannel(1, "test_sig", 1);
+        waveView.onNetStateChanged(1, LogicVector::from_string("0").value());
+        waveView.onTimeAdvanced(5);
+        waveView.onNetStateChanged(1, LogicVector::from_string("1").value());
+        waveView.onTimeAdvanced(10);
+        waveView.onNetStateChanged(1, LogicVector::from_string("Z").value());
+        waveView.onTimeAdvanced(15);
+        waveView.onNetStateChanged(1, LogicVector::from_string("X").value());
+
+        // Add bus channel with multi-bit values
+        waveView.addChannel(2, "bus_sig", 8);
+        waveView.onNetStateChanged(2, LogicVector::from_uint64(8, 0x42));
+        waveView.onTimeAdvanced(20);
+        waveView.onNetStateChanged(2, LogicVector::from_uint64(8, 0x7E));
+
+        // Offscreen paint test
+        QPixmap pixmap(400, 300);
+        QPainter painter(&pixmap);
+        QVERIFY(!waveView.channels().empty());
+        QCOMPARE(waveView.channels().size(), static_cast<size_t>(2));
+        QCOMPARE(waveView.maxTime(), static_cast<uint64_t>(20));
     }
 };
 

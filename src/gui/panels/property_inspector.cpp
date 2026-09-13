@@ -72,14 +72,86 @@ void PropertyInspector::buildComponentForm(ComponentItem* comp) {
     });
     form_layout_->addRow("Rotation:", rotCombo);
 
-    // Dynamic properties
+    // Dynamic properties with specialized UI controls
     for (const auto& [k, v] : comp->properties()) {
-        auto* propEdit = new QLineEdit(QString::fromStdString(v), container_);
-        connect(propEdit, &QLineEdit::textChanged, this, [this, comp, key = k](const QString& text) {
-            comp->setProperty(key, text.toStdString());
-            emit propertyChanged(comp, QString::fromStdString(key));
-        });
-        form_layout_->addRow(QString::fromStdString(k) + ":", propEdit);
+        QString labelText = QString::fromStdString(k) + ":";
+
+        if (k == "common_anode" || k == "active_high" || k == "inverted" ||
+            k == "async_clear" || k == "has_enable" || k == "has_control_pins" ||
+            k == "active_low_enable") {
+            auto* chk = new QCheckBox(container_);
+            chk->setChecked(v == "true" || v == "1");
+            connect(chk, &QCheckBox::toggled, this, [this, comp, key = k](bool checked) {
+                comp->setProperty(key, checked ? "true" : "false");
+                emit propertyChanged(comp, QString::fromStdString(key));
+            });
+            form_layout_->addRow(labelText, chk);
+        } else if (k == "width" || k == "input_width" || k == "output_width" ||
+                   k == "select_width" || k == "address_width" || k == "data_width") {
+            auto* spin = new QSpinBox(container_);
+            spin->setRange(1, 64);
+            spin->setValue(std::max(1, std::atoi(v.c_str())));
+            connect(spin, QOverload<int>::of(&QSpinBox::valueChanged), this, [this, comp, key = k](int val) {
+                comp->setProperty(key, std::to_string(val));
+                emit propertyChanged(comp, QString::fromStdString(key));
+            });
+            form_layout_->addRow(labelText, spin);
+        } else if (k == "inputs" || k == "outputs" || k == "fanout" ||
+                   k == "rows" || k == "cols" || k == "register_count" ||
+                   k == "high_ticks" || k == "low_ticks") {
+            auto* spin = new QSpinBox(container_);
+            spin->setRange(1, 1024);
+            spin->setValue(std::max(1, std::atoi(v.c_str())));
+            connect(spin, QOverload<int>::of(&QSpinBox::valueChanged), this, [this, comp, key = k](int val) {
+                comp->setProperty(key, std::to_string(val));
+                emit propertyChanged(comp, QString::fromStdString(key));
+            });
+            form_layout_->addRow(labelText, spin);
+        } else if (k == "color") {
+            auto* combo = new QComboBox(container_);
+            combo->addItems({"Red", "Green", "Blue", "Yellow", "Orange", "White"});
+            int idx = combo->findText(QString::fromStdString(v), Qt::MatchFixedString);
+            if (idx >= 0) combo->setCurrentIndex(idx);
+            connect(combo, &QComboBox::currentTextChanged, this, [this, comp, key = k](const QString& text) {
+                comp->setProperty(key, text.toStdString());
+                emit propertyChanged(comp, QString::fromStdString(key));
+            });
+            form_layout_->addRow(labelText, combo);
+        } else if (k == "trigger") {
+            auto* combo = new QComboBox(container_);
+            combo->addItems({"rising_edge", "falling_edge"});
+            combo->setCurrentText(QString::fromStdString(v));
+            connect(combo, &QComboBox::currentTextChanged, this, [this, comp, key = k](const QString& text) {
+                comp->setProperty(key, text.toStdString());
+                emit propertyChanged(comp, QString::fromStdString(key));
+            });
+            form_layout_->addRow(labelText, combo);
+        } else if (k == "pull_direction") {
+            auto* combo = new QComboBox(container_);
+            combo->addItems({"up", "down"});
+            combo->setCurrentText(QString::fromStdString(v));
+            connect(combo, &QComboBox::currentTextChanged, this, [this, comp, key = k](const QString& text) {
+                comp->setProperty(key, text.toStdString());
+                emit propertyChanged(comp, QString::fromStdString(key));
+            });
+            form_layout_->addRow(labelText, combo);
+        } else if (k == "direction") {
+            auto* combo = new QComboBox(container_);
+            combo->addItems({"left", "right", "up", "down"});
+            combo->setCurrentText(QString::fromStdString(v));
+            connect(combo, &QComboBox::currentTextChanged, this, [this, comp, key = k](const QString& text) {
+                comp->setProperty(key, text.toStdString());
+                emit propertyChanged(comp, QString::fromStdString(key));
+            });
+            form_layout_->addRow(labelText, combo);
+        } else {
+            auto* propEdit = new QLineEdit(QString::fromStdString(v), container_);
+            connect(propEdit, &QLineEdit::textChanged, this, [this, comp, key = k](const QString& text) {
+                comp->setProperty(key, text.toStdString());
+                emit propertyChanged(comp, QString::fromStdString(key));
+            });
+            form_layout_->addRow(labelText, propEdit);
+        }
     }
 }
 
@@ -107,6 +179,12 @@ void PropertyInspector::buildWireForm(WireItem* wire) {
         emit propertyChanged(wire, "bit_width");
     });
     form_layout_->addRow("Bit Width:", widthSpin);
+
+    // Current Value
+    QString valStr = QString::fromStdString(wire->currentValue().to_string());
+    QString hexStr = QString("0x%1").arg(wire->currentValue().to_uint64_lossy(), 0, 16).toUpper();
+    auto* valLabel = new QLabel(QString("%1 (%2)").arg(valStr, hexStr), container_);
+    form_layout_->addRow("Value:", valLabel);
 
     // Segments count
     auto* segsLabel = new QLabel(QString::number(wire->segments().size()), container_);
