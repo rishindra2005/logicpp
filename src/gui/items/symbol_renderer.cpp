@@ -408,6 +408,73 @@ void SymbolRenderer::drawDisplay(QPainter* painter, const QString& type_name,
     painter->restore();
 }
 
+void SymbolRenderer::drawDotMatrix(QPainter* painter, const QRectF& bounds,
+                                  const uint64_t* row_masks, uint8_t rows, uint8_t cols) {
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+
+    // Dark display face
+    painter->setPen(QPen(QColor(50, 54, 60), 2.0));
+    painter->setBrush(QBrush(QColor(16, 18, 22)));
+    painter->drawRoundedRect(bounds, 4, 4);
+
+    // Header label
+    QFont font("Arial", 6, QFont::Bold);
+    painter->setFont(font);
+    painter->setPen(QColor(120, 130, 145));
+    painter->drawText(QRectF(bounds.left() + 6, bounds.top() + 2, bounds.width() - 12, 12),
+                      Qt::AlignLeft | Qt::AlignVCenter, "DOT MATRIX");
+
+    // Grid layout for 8x8 dots
+    qreal margin_x = 12.0;
+    qreal margin_top = 16.0;
+    qreal margin_bottom = 8.0;
+    qreal grid_w = bounds.width() - 2.0 * margin_x;
+    qreal grid_h = bounds.height() - margin_top - margin_bottom;
+    qreal step_x = grid_w / static_cast<qreal>(cols ? cols : 8);
+    qreal step_y = grid_h / static_cast<qreal>(rows ? rows : 8);
+    qreal dot_radius = std::min(step_x, step_y) * 0.36;
+
+    QColor onColor(0, 230, 118);       // Bright neon green
+    QColor offColor(20, 32, 24);       // Dark matrix unlit dot
+    QColor onCenter(200, 255, 225);
+    QPen onPen(QColor(0, 255, 130), 0.8);
+    QPen offPen(QColor(30, 48, 34), 0.5);
+
+    for (uint8_t r = 0; r < rows; ++r) {
+        uint64_t mask = (row_masks && r < rows) ? row_masks[r] : 0;
+        qreal cy = bounds.top() + margin_top + (r + 0.5) * step_y;
+        for (uint8_t c = 0; c < cols; ++c) {
+            qreal cx = bounds.left() + margin_x + (c + 0.5) * step_x;
+            bool on = (mask & (1ULL << c)) != 0;
+
+            if (on) {
+                painter->setPen(onPen);
+                painter->setBrush(QBrush(onColor));
+                painter->drawEllipse(QPointF(cx, cy), dot_radius, dot_radius);
+
+                // Small center highlight for bright LED effect
+                painter->setPen(Qt::NoPen);
+                painter->setBrush(QBrush(onCenter));
+                painter->drawEllipse(QPointF(cx - 0.4, cy - 0.4), dot_radius * 0.38, dot_radius * 0.38);
+            } else {
+                painter->setPen(offPen);
+                painter->setBrush(QBrush(offColor));
+                painter->drawEllipse(QPointF(cx, cy), dot_radius, dot_radius);
+            }
+        }
+    }
+
+    // Pin labels on left
+    painter->setPen(QColor(100, 115, 130));
+    painter->setFont(QFont("Arial", 5, QFont::Bold));
+    painter->drawText(QRectF(bounds.left() + 2, bounds.center().y() - 25, 20, 10), Qt::AlignLeft, "ROW");
+    painter->drawText(QRectF(bounds.left() + 2, bounds.center().y() + 15, 20, 10), Qt::AlignLeft, "COL");
+
+    painter->restore();
+}
+
+
 void SymbolRenderer::drawWiring(QPainter* painter, const QString& type_name,
                                 const QRectF& bounds, const QString& label,
                                 const core::LogicVector& state) {

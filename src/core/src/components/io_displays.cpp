@@ -321,8 +321,8 @@ void DotMatrixDisplay::evaluate(SimulationEngine& sim) {
     for (uint8_t r = 0; r < rows_; ++r) {
         Logic4 r_st = r_vec[r];
         bool r_on = row_active_low_ ? (r_st == Logic4::Zero) : (r_st == Logic4::One);
-        uint32_t mask = 0;
         if (r_on) {
+            uint32_t mask = 0;
             for (uint8_t c = 0; c < cols_; ++c) {
                 Logic4 c_st = c_vec[c];
                 bool c_on = col_active_low_ ? (c_st == Logic4::Zero) : (c_st == Logic4::One);
@@ -330,8 +330,8 @@ void DotMatrixDisplay::evaluate(SimulationEngine& sim) {
                     mask |= (1U << c);
                 }
             }
+            frame_buffer_[r] = mask;
         }
-        frame_buffer_[r] = mask;
     }
 }
 
