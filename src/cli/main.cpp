@@ -7,6 +7,7 @@
 #include "renderer.hpp"
 #include "repl.hpp"
 #include "logicpp/core/components/wiring.hpp"
+#include "logicpp/core/components/io_displays.hpp"
 #include "logicpp/verilog/exporter.hpp"
 #include "logicpp/verilog/importer.hpp"
 
@@ -71,6 +72,9 @@ int handle_run(const CliOptions& options) {
             if (comp_it != load_info.component_by_name.end() && comp_it->second) {
                 if (auto* in_comp = dynamic_cast<core::InputPin*>(comp_it->second)) {
                     in_comp->set_value(engine, *val_opt);
+                } else if (auto* btn_comp = dynamic_cast<core::PushButton*>(comp_it->second)) {
+                    bool pr = (val_opt->width() > 0 && val_opt->get_bit(0) == core::Logic4::One);
+                    btn_comp->set_pressed(pr, engine);
                 }
             }
             engine.poke_pin(*pin_opt, *val_opt);

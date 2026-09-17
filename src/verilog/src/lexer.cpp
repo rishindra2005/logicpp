@@ -849,14 +849,25 @@ expected<Token, LexerError> Lexer::scan_string() {
         }
     }
 
+    uint8_t bw = static_cast<uint8_t>(std::max<size_t>(8, std::min<size_t>(text.size() * 8, 64)));
+    core::LogicVector val(bw, core::Logic4::Zero);
+    for (size_t i = 0; i < text.size() && i * 8 < bw; ++i) {
+        uint8_t byte = static_cast<uint8_t>(text[text.size() - 1 - i]);
+        for (uint8_t b = 0; b < 8; ++b) {
+            if ((byte >> b) & 1) {
+                val.set_bit(static_cast<uint8_t>(i * 8 + b), core::Logic4::One);
+            }
+        }
+    }
+
     return Token{
         .kind = TokenKind::StringLiteral,
         .text = std::move(text),
         .location = loc,
-        .bit_width = static_cast<uint8_t>(std::min<size_t>(text.size() * 8, 64)),
+        .bit_width = bw,
         .is_signed = false,
         .is_sized = true,
-        .parsed_value = core::LogicVector(32, core::Logic4::Zero)
+        .parsed_value = val
     };
 }
 

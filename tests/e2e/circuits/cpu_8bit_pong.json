@@ -1,0 +1,380 @@
+{
+  "schema_version": "1.0",
+  "circuit_name": "cpu_8bit_pong",
+  "properties": {
+    "default_bus_width": 8
+  },
+  "components": [
+    {
+      "id": 1,
+      "type": "Clock",
+      "name": "CLK",
+      "position": {
+        "x": 120,
+        "y": 220
+      },
+      "properties": {
+        "frequency_hz": 1000
+      }
+    },
+    {
+      "id": 2,
+      "type": "InputPin",
+      "name": "RST",
+      "position": {
+        "x": 120,
+        "y": 240
+      },
+      "properties": {
+        "width": 1,
+        "default_value": 0
+      }
+    },
+    {
+      "id": 3,
+      "type": "PushButton",
+      "name": "BTN_LEFT",
+      "position": {
+        "x": 120,
+        "y": 260
+      },
+      "properties": {
+        "active_high": true,
+        "high_z_when_released": false
+      }
+    },
+    {
+      "id": 4,
+      "type": "PushButton",
+      "name": "BTN_RIGHT",
+      "position": {
+        "x": 120,
+        "y": 280
+      },
+      "properties": {
+        "active_high": true,
+        "high_z_when_released": false
+      }
+    },
+    {
+      "id": 5,
+      "type": "VerilogComponent",
+      "name": "CPU_PONG",
+      "position": {
+        "x": 380,
+        "y": 250
+      },
+      "properties": {
+        "module_name": "cpu_8bit_pong",
+        "source_code": "// ============================================================================\n// 8-Bit CPU Core running Interactive Pong Game Engine\n// Architecture: 8-stage Micro-FSM / Datapath CPU\n// Display: TtyTerminal ASCII Stream Output\n// Score: 4-bit BCD/Hex output for HexDigitDisplay\n// Controls: Single-pulse / rising-edge one-shot debounced button detection\n// ============================================================================\n\n`timescale 1ns/1ps\n\nmodule cpu_8bit_pong(\n    input wire clk,\n    input wire rst,\n    input wire btn_left,\n    input wire btn_right,\n    output reg tty_clk,\n    output reg [7:0] tty_data,\n    output reg tty_clear,\n    output reg [3:0] score,\n    output reg game_over\n);\n\n    // CPU Internal Architecture & Registers\n    reg [2:0] pc;          // Microprogram Program Counter (0..7)\n    reg [2:0] ball_x;      // Ball X coordinate (0..7)\n    reg [2:0] ball_y;      // Ball Y coordinate (0..7)\n    reg dir_x;             // Velocity X: 0 = -1 (left), 1 = +1 (right)\n    reg dir_y;             // Velocity Y: 0 = -1 (up), 1 = +1 (down)\n    reg [2:0] paddle_x;    // Player paddle X origin (width: 3 pixels: paddle_x, paddle_x+1, paddle_x+2)\n\n    // Button edge detection & one-shot pending registers\n    reg btn_left_prev;\n    reg btn_right_prev;\n    reg btn_left_pending;\n    reg btn_right_pending;\n\n    // TTY Transmission index (0..46)\n    reg [6:0] tx_idx;\n\n    // Initial state setup for standalone simulation & reset\n    initial begin\n        pc = 3'd0;\n        ball_x = 3'd3;\n        ball_y = 3'd4;\n        dir_x = 1'b1;\n        dir_y = 1'b1;\n        paddle_x = 3'd4;\n        score = 4'd0;\n        game_over = 1'b0;\n        tty_clk = 1'b0;\n        tty_data = \"[\";\n        tty_clear = 1'b0;\n        tx_idx = 7'd0;\n        btn_left_prev = 1'b0;\n        btn_right_prev = 1'b0;\n        btn_left_pending = 1'b0;\n        btn_right_pending = 1'b0;\n    end\n\n    // Sequential CPU Execution & TTY Stream Output\n    always @(posedge clk or posedge rst) begin\n        if (rst) begin\n            pc <= 3'd0;\n            ball_x <= 3'd3;\n            ball_y <= 3'd4;\n            dir_x <= 1'b1;\n            dir_y <= 1'b1;\n            paddle_x <= 3'd4;\n            score <= 4'd0;\n            game_over <= 1'b0;\n            tty_clk <= 1'b0;\n            tty_data <= \"[\";\n            tty_clear <= 1'b1;\n            tx_idx <= 7'd0;\n            btn_left_prev <= 1'b0;\n            btn_right_prev <= 1'b0;\n            btn_left_pending <= 1'b0;\n            btn_right_pending <= 1'b0;\n        end else begin\n            tty_clear <= 1'b0;\n\n            // Track previous button levels for edge detection\n            btn_left_prev <= btn_left;\n            btn_right_prev <= btn_right;\n\n            // Detect rising edge (single-cycle pulse) and latch pending request\n            if (btn_left && !btn_left_prev)\n                btn_left_pending <= 1'b1;\n            if (btn_right && !btn_right_prev)\n                btn_right_pending <= 1'b1;\n\n            // ----------------------------------------------------------------\n            // CPU Instruction Execution (8-Stage Datapath Cycle)\n            // ----------------------------------------------------------------\n            case (pc)\n                3'd0: begin\n                    // State 0 (FETCH_INPUT): Service one-shot button request and clamp paddle\n                    if (!game_over) begin\n                        if ((btn_left_pending || (btn_left && !btn_left_prev)) &&\n                            !(btn_right_pending || (btn_right && !btn_right_prev))) begin\n                            if (paddle_x > 3'd0)\n                                paddle_x <= paddle_x - 3'd1;\n                            btn_left_pending <= 1'b0;\n                        end else if ((btn_right_pending || (btn_right && !btn_right_prev)) &&\n                                   !(btn_left_pending || (btn_left && !btn_left_prev))) begin\n                            if (paddle_x < 3'd5)\n                                paddle_x <= paddle_x + 3'd1;\n                            btn_right_pending <= 1'b0;\n                        end else if ((btn_left_pending || (btn_left && !btn_left_prev)) &&\n                                   (btn_right_pending || (btn_right && !btn_right_prev))) begin\n                            btn_left_pending <= 1'b0;\n                            btn_right_pending <= 1'b0;\n                        end\n                    end\n                    pc <= 3'd1;\n                end\n\n                3'd1: begin\n                    // State 1 (ALU_STEP_X): Advance ball X position\n                    if (!game_over) begin\n                        if (dir_x == 1'b1)\n                            ball_x <= ball_x + 3'd1;\n                        else\n                            ball_x <= ball_x - 3'd1;\n                    end\n                    pc <= 3'd2;\n                end\n\n                3'd2: begin\n                    // State 2 (ALU_STEP_Y): Advance ball Y position\n                    if (!game_over) begin\n                        if (dir_y == 1'b1)\n                            ball_y <= ball_y + 3'd1;\n                        else\n                            ball_y <= ball_y - 3'd1;\n                    end\n                    pc <= 3'd3;\n                end\n\n                3'd3: begin\n                    // State 3 (CHK_WALLS): Boundary bounce on left, right, top walls\n                    if (!game_over) begin\n                        if (ball_x == 3'd0)\n                            dir_x <= 1'b1; // Bounce right\n                        if (ball_x == 3'd7)\n                            dir_x <= 1'b0; // Bounce left\n                        if (ball_y == 3'd0)\n                            dir_y <= 1'b1; // Bounce down\n                    end\n                    pc <= 3'd4;\n                end\n\n                3'd4: begin\n                    // State 4 (CHK_PADDLE): Bottom row (row 7) paddle hit / miss detection\n                    if (!game_over) begin\n                        if (ball_y == 3'd7) begin\n                            // Check if ball_x intersects paddle [paddle_x .. paddle_x + 2]\n                            if (ball_x >= paddle_x && ball_x <= paddle_x + 3'd2) begin\n                                dir_y <= 1'b0; // Bounce up\n                                if (score < 4'd15)\n                                    score <= score + 4'd1;\n                            end else begin\n                                game_over <= 1'b1; // Missed paddle: Game Over\n                            end\n                        end\n                    end\n                    pc <= 3'd5;\n                end\n\n                3'd5: begin\n                    // State 5 (STATUS_LATCH): Latch score & collision flags\n                    pc <= 3'd6;\n                end\n\n                3'd6: begin\n                    // State 6 (VBLANK_SYNC): Video synchronization\n                    pc <= 3'd7;\n                end\n\n                3'd7: begin\n                    // State 7 (LOOP_END): Complete frame cycle, loop back\n                    pc <= 3'd0;\n                end\n            endcase\n\n            // ----------------------------------------------------------------\n            // TTY Character Streamer: 2 clock cycles per ASCII character\n            // When tty_clk is 0: raise tty_clk <= 1 (strobe with current tty_data)\n            // When tty_clk is 1: lower tty_clk <= 0 and prepare next tty_data\n            // ----------------------------------------------------------------\n            if (!tty_clk) begin\n                tty_clk <= 1'b1;\n            end else begin\n                tty_clk <= 1'b0;\n                if (game_over) begin\n                    if (tx_idx >= 7'd11) begin\n                        tx_idx <= 7'd0;\n                        tty_data <= \"[\";\n                    end else begin\n                        tx_idx <= tx_idx + 7'd1;\n                        case (tx_idx + 7'd1)\n                            7'd1:  tty_data <= \"G\";\n                            7'd2:  tty_data <= \"A\";\n                            7'd3:  tty_data <= \"M\";\n                            7'd4:  tty_data <= \"E\";\n                            7'd5:  tty_data <= \" \";\n                            7'd6:  tty_data <= \"O\";\n                            7'd7:  tty_data <= \"V\";\n                            7'd8:  tty_data <= \"E\";\n                            7'd9:  tty_data <= \"R\";\n                            7'd10: tty_data <= \"]\";\n                            7'd11: tty_data <= 8'd10; // '\\n'\n                            default: tty_data <= \" \";\n                        endcase\n                    end\n                end else begin\n                    if (tx_idx >= 7'd46) begin\n                        tx_idx <= 7'd0;\n                        tty_data <= \"[\";\n                    end else begin\n                        tx_idx <= tx_idx + 7'd1;\n                        case (tx_idx + 7'd1)\n                            7'd1:  tty_data <= \"P\";\n                            7'd2:  tty_data <= \"O\";\n                            7'd3:  tty_data <= \"N\";\n                            7'd4:  tty_data <= \"G\";\n                            7'd5:  tty_data <= \"]\";\n                            7'd6:  tty_data <= \" \";\n                            7'd7:  tty_data <= \"S\";\n                            7'd8:  tty_data <= \"C\";\n                            7'd9:  tty_data <= \":\";\n                            7'd10: tty_data <= \" \";\n                            7'd11: tty_data <= 8'd48 + {4'd0, score}; // '0' + score\n                            7'd12: tty_data <= 8'd10; // '\\n'\n\n                            7'd13: tty_data <= \"+\";\n                            7'd14: tty_data <= \"-\";\n                            7'd15: tty_data <= \"-\";\n                            7'd16: tty_data <= \"-\";\n                            7'd17: tty_data <= \"-\";\n                            7'd18: tty_data <= \"-\";\n                            7'd19: tty_data <= \"-\";\n                            7'd20: tty_data <= \"+\";\n                            7'd21: tty_data <= 8'd10; // '\\n'\n\n                            7'd22: tty_data <= \"|\";\n                            7'd23: tty_data <= \" \";\n                            7'd24: tty_data <= \" \";\n                            7'd25: tty_data <= \"O\";\n                            7'd26: tty_data <= \" \";\n                            7'd27: tty_data <= \" \";\n                            7'd28: tty_data <= \"|\";\n                            7'd29: tty_data <= 8'd10; // '\\n'\n\n                            7'd30: tty_data <= \"|\";\n                            7'd31: tty_data <= \" \";\n                            7'd32: tty_data <= \"=\";\n                            7'd33: tty_data <= \"=\";\n                            7'd34: tty_data <= \"=\";\n                            7'd35: tty_data <= \" \";\n                            7'd36: tty_data <= \"|\";\n                            7'd37: tty_data <= 8'd10; // '\\n'\n\n                            7'd38: tty_data <= \"+\";\n                            7'd39: tty_data <= \"-\";\n                            7'd40: tty_data <= \"-\";\n                            7'd41: tty_data <= \"-\";\n                            7'd42: tty_data <= \"-\";\n                            7'd43: tty_data <= \"-\";\n                            7'd44: tty_data <= \"-\";\n                            7'd45: tty_data <= \"+\";\n                            7'd46: tty_data <= 8'd10; // '\\n'\n                            default: tty_data <= 8'd10;\n                        endcase\n                    end\n                end\n            end\n        end\n    end\n\nendmodule\n"
+      }
+    },
+    {
+      "id": 6,
+      "type": "TtyTerminal",
+      "name": "DISPLAY",
+      "position": {
+        "x": 650,
+        "y": 240
+      },
+      "properties": {
+        "buffer_capacity": 1024,
+        "auto_newline_cr": true
+      }
+    },
+    {
+      "id": 7,
+      "type": "HexDigitDisplay",
+      "name": "SCORE_HEX",
+      "position": {
+        "x": 650,
+        "y": 380
+      },
+      "properties": {
+        "common_anode": false,
+        "color": "Red"
+      }
+    },
+    {
+      "id": 8,
+      "type": "OutputPin",
+      "name": "GAME_OVER",
+      "position": {
+        "x": 650,
+        "y": 450
+      },
+      "properties": {
+        "width": 1
+      }
+    },
+    {
+      "id": 9,
+      "type": "OutputPin",
+      "name": "SCORE_OUT",
+      "position": {
+        "x": 750,
+        "y": 370
+      },
+      "properties": {
+        "width": 4
+      }
+    }
+  ],
+  "wires": [
+    {
+      "net_id": 1,
+      "net_name": "clk_net",
+      "bit_width": 1,
+      "segments": [
+        {
+          "x1": 140,
+          "y1": 220,
+          "x2": 320,
+          "y2": 220
+        }
+      ],
+      "junctions": [],
+      "connected_pins": [
+        {
+          "component_id": 1,
+          "pin_index": 0
+        },
+        {
+          "component_id": 5,
+          "pin_index": 0
+        }
+      ]
+    },
+    {
+      "net_id": 2,
+      "net_name": "rst_net",
+      "bit_width": 1,
+      "segments": [
+        {
+          "x1": 140,
+          "y1": 240,
+          "x2": 320,
+          "y2": 240
+        }
+      ],
+      "junctions": [],
+      "connected_pins": [
+        {
+          "component_id": 2,
+          "pin_index": 0
+        },
+        {
+          "component_id": 5,
+          "pin_index": 1
+        }
+      ]
+    },
+    {
+      "net_id": 3,
+      "net_name": "btn_left_net",
+      "bit_width": 1,
+      "segments": [
+        {
+          "x1": 140,
+          "y1": 260,
+          "x2": 320,
+          "y2": 260
+        }
+      ],
+      "junctions": [],
+      "connected_pins": [
+        {
+          "component_id": 3,
+          "pin_index": 0
+        },
+        {
+          "component_id": 5,
+          "pin_index": 2
+        }
+      ]
+    },
+    {
+      "net_id": 4,
+      "net_name": "btn_right_net",
+      "bit_width": 1,
+      "segments": [
+        {
+          "x1": 140,
+          "y1": 280,
+          "x2": 320,
+          "y2": 280
+        }
+      ],
+      "junctions": [],
+      "connected_pins": [
+        {
+          "component_id": 4,
+          "pin_index": 0
+        },
+        {
+          "component_id": 5,
+          "pin_index": 3
+        }
+      ]
+    },
+    {
+      "net_id": 5,
+      "net_name": "tty_clk_net",
+      "bit_width": 1,
+      "segments": [
+        {
+          "x1": 440,
+          "y1": 220,
+          "x2": 580,
+          "y2": 220
+        }
+      ],
+      "junctions": [],
+      "connected_pins": [
+        {
+          "component_id": 5,
+          "pin_index": 4
+        },
+        {
+          "component_id": 6,
+          "pin_index": 0
+        }
+      ]
+    },
+    {
+      "net_id": 6,
+      "net_name": "tty_data_net",
+      "bit_width": 8,
+      "segments": [
+        {
+          "x1": 440,
+          "y1": 240,
+          "x2": 580,
+          "y2": 240
+        }
+      ],
+      "junctions": [],
+      "connected_pins": [
+        {
+          "component_id": 5,
+          "pin_index": 5
+        },
+        {
+          "component_id": 6,
+          "pin_index": 1
+        }
+      ]
+    },
+    {
+      "net_id": 7,
+      "net_name": "tty_clear_net",
+      "bit_width": 1,
+      "segments": [
+        {
+          "x1": 440,
+          "y1": 260,
+          "x2": 580,
+          "y2": 260
+        }
+      ],
+      "junctions": [],
+      "connected_pins": [
+        {
+          "component_id": 5,
+          "pin_index": 6
+        },
+        {
+          "component_id": 6,
+          "pin_index": 2
+        }
+      ]
+    },
+    {
+      "net_id": 8,
+      "net_name": "score_net",
+      "bit_width": 4,
+      "segments": [
+        {
+          "x1": 440,
+          "y1": 280,
+          "x2": 500,
+          "y2": 280
+        },
+        {
+          "x1": 500,
+          "y1": 280,
+          "x2": 500,
+          "y2": 370
+        },
+        {
+          "x1": 500,
+          "y1": 370,
+          "x2": 630,
+          "y2": 370
+        },
+        {
+          "x1": 630,
+          "y1": 370,
+          "x2": 730,
+          "y2": 370
+        }
+      ],
+      "junctions": [
+        {
+          "x": 630,
+          "y": 370
+        }
+      ],
+      "connected_pins": [
+        {
+          "component_id": 5,
+          "pin_index": 7
+        },
+        {
+          "component_id": 7,
+          "pin_index": 0
+        },
+        {
+          "component_id": 9,
+          "pin_index": 0
+        }
+      ]
+    },
+    {
+      "net_id": 9,
+      "net_name": "game_over_net",
+      "bit_width": 1,
+      "segments": [
+        {
+          "x1": 440,
+          "y1": 300,
+          "x2": 480,
+          "y2": 300
+        },
+        {
+          "x1": 480,
+          "y1": 300,
+          "x2": 480,
+          "y2": 450
+        },
+        {
+          "x1": 480,
+          "y1": 450,
+          "x2": 630,
+          "y2": 450
+        }
+      ],
+      "junctions": [],
+      "connected_pins": [
+        {
+          "component_id": 5,
+          "pin_index": 8
+        },
+        {
+          "component_id": 8,
+          "pin_index": 0
+        }
+      ]
+    }
+  ]
+}

@@ -397,6 +397,40 @@ void SymbolRenderer::drawDisplay(QPainter* painter, const QString& type_name,
             painter->setPen(QPen(QColor(55, 20, 20), 0.5));
             painter->drawEllipse(dpPos, 3.0, 3.0);
         }
+    } else if (type_name == "TtyTerminal") {
+        // CRT Outer Casing
+        painter->setPen(QPen(QColor(60, 70, 65), 2.0));
+        painter->setBrush(QBrush(QColor("#0d1a0d"))); // Dark green/black CRT
+        painter->drawRoundedRect(bounds, 5, 5);
+
+        // Screen inner bezel
+        painter->setPen(QPen(QColor(30, 45, 35), 1.0));
+        QRectF inner_screen = bounds.adjusted(5, 5, -5, -5);
+        painter->setBrush(QBrush(QColor("#081208")));
+        painter->drawRoundedRect(inner_screen, 3, 3);
+
+        // Header label
+        QFont headerFont("Arial", 5, QFont::Bold);
+        painter->setFont(headerFont);
+        painter->setPen(QColor(60, 120, 80));
+        painter->drawText(QRectF(inner_screen.left() + 4, inner_screen.top() + 2, inner_screen.width() - 8, 8),
+                          Qt::AlignLeft | Qt::AlignVCenter, "TTY TERMINAL");
+
+        // Pin labels on left/right
+        QFont pinFont("Arial", 5, QFont::Normal);
+        painter->setFont(pinFont);
+        painter->setPen(QColor(80, 140, 100));
+        painter->drawText(QRectF(bounds.left() + 2, bounds.center().y() - 25, 20, 10), Qt::AlignVCenter | Qt::AlignLeft, "clk");
+        painter->drawText(QRectF(bounds.left() + 2, bounds.center().y() - 5, 20, 10), Qt::AlignVCenter | Qt::AlignLeft, "din");
+        painter->drawText(QRectF(bounds.left() + 2, bounds.center().y() + 15, 20, 10), Qt::AlignVCenter | Qt::AlignLeft, "clr");
+        painter->drawText(QRectF(bounds.right() - 22, bounds.center().y() - 5, 20, 10), Qt::AlignVCenter | Qt::AlignRight, "rdy");
+
+        // Text display in phosphor green (#22c55e)
+        QFont font("Monospace", 6);
+        painter->setFont(font);
+        painter->setPen(QColor("#22c55e"));
+        QRectF text_rect = inner_screen.adjusted(18, 10, -18, -4);
+        painter->drawText(text_rect, Qt::AlignLeft | Qt::AlignTop, text.isEmpty() ? "> READY\n_" : text);
     } else {
         painter->setPen(QPen(QColor(50, 50, 50), 2.0));
         painter->setBrush(QBrush(QColor(235, 235, 240)));

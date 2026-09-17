@@ -81,7 +81,11 @@ void ComponentItem::setupGeometry() {
     } else if (type_name_ == "SevenSegmentDisplay" || type_name_ == "HexDigitDisplay") {
         body_rect_ = QRectF(-20, -40, 40, 80);
     } else if (type_name_ == "VerilogComponent") {
-        body_rect_ = QRectF(-50, -40, 100, 80);
+        body_rect_ = QRectF(-60, -50, 120, 100);
+    } else if (type_name_ == "DotMatrixDisplay") {
+        body_rect_ = QRectF(-50, -50, 100, 100);
+    } else if (type_name_ == "TtyTerminal") {
+        body_rect_ = QRectF(-70, -45, 140, 90);
     } else {
         body_rect_ = QRectF(-30, -20, 60, 40);
     }
@@ -170,6 +174,14 @@ void ComponentItem::updateDefaultPins() {
     } else if (type_name_ == "HexDigitDisplay") {
         addPin(0, "in", core::PinDirection::Input, QPointF(-20, -10), 4);
         addPin(1, "dp", core::PinDirection::Input, QPointF(20, 30), 1);
+    } else if (type_name_ == "DotMatrixDisplay") {
+        addPin(0, "row", core::PinDirection::Input, QPointF(-50, -20), 8);
+        addPin(1, "col", core::PinDirection::Input, QPointF(-50, 20), 8);
+    } else if (type_name_ == "TtyTerminal") {
+        addPin(0, "clk", core::PinDirection::Input, QPointF(-70, -20), 1);
+        addPin(1, "data_in", core::PinDirection::Input, QPointF(-70, 0), 8);
+        addPin(2, "clear", core::PinDirection::Input, QPointF(-70, 20), 1);
+        addPin(3, "ready", core::PinDirection::Output, QPointF(70, 0), 1);
     } else if (type_name_ == "SevenSegmentDisplay") {
         addPin(0, "a", core::PinDirection::Input, QPointF(-20, -30), 1);
         addPin(1, "b", core::PinDirection::Input, QPointF(-20, -20), 1);
@@ -311,10 +323,23 @@ void ComponentItem::paint(QPainter* painter, const QStyleOptionGraphicsItem*, QW
     } else if (type_name_ == "Alu" || type_name_ == "RegisterFile" ||
                type_name_ == "MemoryBusController" || type_name_ == "ProgramCounterSequencer") {
         SymbolRenderer::drawMicroarch(painter, type_name_, body_rect_, instance_name_);
+    } else if (type_name_ == "DotMatrixDisplay") {
+        uint64_t row_masks[8] = {0};
+        if (scene()) {
+            if (auto* sc = dynamic_cast<SchematicScene*>(scene())) {
+                const auto* comp = sc->netlist().get_component(component_id_);
+                if (const auto* dmd = dynamic_cast<const core::DotMatrixDisplay*>(comp)) {
+                    for (uint8_t r = 0; r < dmd->rows() && r < 8; ++r) {
+                        row_masks[r] = dmd->row_bitmask(r);
+                    }
+                }
+            }
+        }
+        SymbolRenderer::drawDotMatrix(painter, body_rect_, row_masks, 8, 8);
     } else if (type_name_ == "Led" || type_name_ == "PushButton" ||
                type_name_ == "ToggleSwitch" || type_name_ == "DipSwitch" ||
                type_name_ == "SevenSegmentDisplay" || type_name_ == "HexDigitDisplay" ||
-               type_name_ == "DotMatrixDisplay" || type_name_ == "TtyTerminal") {
+               type_name_ == "TtyTerminal") {
         QString text = "";
         bool active = is_active_;
         uint8_t seg_mask = 0;
@@ -354,6 +379,8 @@ void ComponentItem::paint(QPainter* painter, const QStyleOptionGraphicsItem*, QW
                             }
                         }
                     }
+                } else if (const auto* tty = dynamic_cast<const core::TtyTerminal*>(comp)) {
+                    text = QString::fromUtf8(tty->buffer_text().data(), static_cast<qsizetype>(tty->buffer_text().size()));
                 }
             }
         }

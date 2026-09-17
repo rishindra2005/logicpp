@@ -223,6 +223,28 @@ SerializationResult CircuitSerializer::loadFromJson(SchematicScene& scene, const
         }
 
         scene.addComponentItem(item);
+
+#if __has_include("logicpp/verilog/verilog_component.hpp")
+        if (type_name == "VerilogComponent") {
+            if (auto* vcomp = dynamic_cast<verilog::VerilogComponent*>(scene.netlist().get_component(id))) {
+                item->clearPins();
+                int in_idx = 0;
+                int out_idx = 0;
+                for (size_t i = 0; i < vcomp->ports().size(); ++i) {
+                    const auto& port = vcomp->ports()[i];
+                    if (port.direction == core::PinDirection::Input) {
+                        qreal py = -30.0 + in_idx * 20.0;
+                        item->addPin(static_cast<uint16_t>(i), QString::fromStdString(port.name), port.direction, QPointF(-60, py), port.bit_width);
+                        in_idx++;
+                    } else {
+                        qreal py = -30.0 + out_idx * 20.0;
+                        item->addPin(static_cast<uint16_t>(i), QString::fromStdString(port.name), port.direction, QPointF(60, py), port.bit_width);
+                        out_idx++;
+                    }
+                }
+            }
+        }
+#endif
     }
 
     // 2. Load wires

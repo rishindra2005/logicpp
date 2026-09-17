@@ -105,9 +105,29 @@ bool SchematicRenderer::render_to_png(
             qreal cx = pos_obj["x"].toDouble(100);
             qreal cy = pos_obj["y"].toDouble(100);
 
-            // Standard component box size
+            QString comp_type = c_obj["type"].toString();
+            QString comp_name = c_obj["name"].toString();
+            if (comp_name.isEmpty()) comp_name = comp_type;
+
             qreal comp_w = 70.0;
             qreal comp_h = 50.0;
+            if (comp_type == "VerilogComponent") {
+                comp_w = 120.0;
+                comp_h = 100.0;
+            } else if (comp_type == "DotMatrixDisplay") {
+                comp_w = 100.0;
+                comp_h = 100.0;
+            } else if (comp_type == "TtyTerminal") {
+                comp_w = 140.0;
+                comp_h = 90.0;
+            } else if (comp_type == "HexDigitDisplay" || comp_type == "SevenSegmentDisplay") {
+                comp_w = 40.0;
+                comp_h = 80.0;
+            } else if (comp_type == "InputPin" || comp_type == "OutputPin" || comp_type == "Clock") {
+                comp_w = 40.0;
+                comp_h = 24.0;
+            }
+
             QRectF box_rect(cx - comp_w / 2.0, cy - comp_h / 2.0, comp_w, comp_h);
 
             // Draw component box
@@ -118,13 +138,12 @@ bool SchematicRenderer::render_to_png(
             painter.drawRoundedRect(box_rect, 4.0, 4.0);
 
             // Draw component internal badge
-            QRectF inner_badge(box_rect.x() + 10, box_rect.y() + 10, box_rect.width() - 20, box_rect.height() - 20);
+            QRectF inner_badge(box_rect.x() + 4, box_rect.y() + 4, box_rect.width() - 8, box_rect.height() - 8);
             QPen badge_pen(QColor("#3e4451"), 1.0);
             QBrush badge_brush(QColor("#282c34"));
             painter.setPen(badge_pen);
             painter.setBrush(badge_brush);
             painter.drawRoundedRect(inner_badge, 2.0, 2.0);
-
             // Draw port terminal stubs
             QPen stub_pen(QColor("#98c379"), 2.0);
             painter.setPen(stub_pen);

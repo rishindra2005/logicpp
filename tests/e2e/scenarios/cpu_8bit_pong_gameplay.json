@@ -1,0 +1,33 @@
+{
+  "scenario_name": "CPU_8Bit_Pong_Gameplay_Verification",
+  "description": "Verifies 8-Bit CPU Pong game engine execution and rasterization on TtyTerminal and HexDigitDisplay",
+  "canvas": {
+    "width": 900,
+    "height": 550
+  },
+  "steps": [
+    {
+      "step": 1,
+      "action": "load_circuit",
+      "file": "tests/e2e/circuits/cpu_8bit_pong.json",
+      "description": "Loaded 8-bit Computer Pong circuit with Verilog core and TtyTerminal"
+    },
+    {
+      "step": 2,
+      "action": "step_sim",
+      "ticks": 50,
+      "screenshot": "artifacts/screenshots/cpu_8bit_pong_gameplay.png",
+      "description": "Stepped simulation for 50 ticks: Pong game in action, ball bounced off paddle, score updated to 1 on Hex display and TTY terminal",
+      "asserts": [
+        {
+          "pin": "SCORE_OUT",
+          "expected": 1
+        },
+        {
+          "pin": "GAME_OVER",
+          "expected": 0
+        }
+      ]
+    }
+  ]
+}

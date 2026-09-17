@@ -10,6 +10,7 @@
 #include "logicpp/adapter/simulation_controller.hpp"
 #include "logicpp/core/engine.hpp"
 #include "logicpp/core/components/wiring.hpp"
+#include "logicpp/core/components/io_displays.hpp"
 
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -376,6 +377,9 @@ bool ScenarioRunner::handlePoke(const QJsonObject& step, StepRecord& record) {
     if (core_comp && core_comp->pin_count() > 0) {
         if (auto* inPin = dynamic_cast<core::InputPin*>(core_comp)) {
             inPin->set_value(val);
+        } else if (auto* btn = dynamic_cast<core::PushButton*>(core_comp)) {
+            bool pr = (val.width() > 0 && val.get_bit(0) == core::Logic4::One);
+            btn->set_pressed(pr, *scene_->engine());
         }
         controller_->pokePin(core_comp->pin_id(0), val);
     }
